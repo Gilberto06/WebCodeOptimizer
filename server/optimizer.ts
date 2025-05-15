@@ -450,6 +450,36 @@ export class WebpageOptimizer {
       this.$('style').remove();
       this.$('link[rel="stylesheet"]').remove();
       
+      // Remove preload links for CSS and JS
+      this.$('link[rel="preload"][as="style"]').remove();
+      this.$('link[rel="preload"][as="script"]').remove();
+      
+      // Clean up relative image URLs to absolute with protocol
+      if (!this.optimizeImages) {
+        this.$('img').each((_, el) => {
+          const img = this.$(el);
+          const src = img.attr('src');
+          if (src && src.startsWith('//')) {
+            img.attr('src', `https:${src}`);
+          }
+          
+          const srcset = img.attr('srcset');
+          if (srcset) {
+            const absoluteSrcset = srcset.split(',')
+              .map(src => {
+                const parts = src.trim().split(' ');
+                if (parts[0].startsWith('//')) {
+                  parts[0] = `https:${parts[0]}`;
+                }
+                return parts.join(' ');
+              })
+              .join(', ');
+            
+            img.attr('srcset', absoluteSrcset);
+          }
+        });
+      }
+      
       // Add the minified CSS to the head
       this.$('head').append('<link rel="stylesheet" href="styles-min.css">');
       
@@ -457,7 +487,16 @@ export class WebpageOptimizer {
       this.$('body').append('<script src="scripts-min.js"></script>');
       
       // Get the optimized HTML
-      const optimizedHtml = this.$.html();
+      let optimizedHtml = this.$.html();
+      
+      // Remove empty lines and HTML comments
+      optimizedHtml = optimizedHtml
+        // Remove HTML comments
+        .replace(/<!--[\s\S]*?-->/g, '')
+        // Remove lines that only contain whitespace
+        .replace(/^\s*[\r\n]/gm, '')
+        // Consolidate multiple newlines into a single newline
+        .replace(/[\r\n]{2,}/g, '\n');
       
       // Write the optimized HTML to file
       await writeFile(path.join(this.jobDir, 'index.html'), optimizedHtml);
