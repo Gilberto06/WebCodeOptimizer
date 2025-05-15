@@ -6,7 +6,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
 import * as util from 'util';
-import * as archiver from 'archiver';
+import archiver from 'archiver';
 import { storage } from './storage';
 import { IStorage } from './storage';
 
