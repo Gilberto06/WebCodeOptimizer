@@ -1,0 +1,46 @@
+Create a web application that uses libraries such as UglifyJS and clean-css to analyze and optimize a webpage by concatenating and minifying all its CSS and JavaScript code. The final output should be an optimized HTML that loads only one minified CSS file and one minified JavaScript file, significantly reducing the number of external requests.
+
+The application must perform the following steps:
+	1.	JavaScript Handling:
+	•	Detect all JavaScript code on the page, including:
+	•	External scripts with absolute or relative URLs.
+	•	Inline <script> blocks.
+	•	Concatenate all JavaScript sources in the same order as they appear in the original HTML.
+	•	Remove unused functions or variables not referenced in the DOM or by any JavaScript logic.
+	•	Minify the final JS and save it as scripts-min.js.
+	2.	CSS Handling:
+	•	Detect all CSS code, including:
+	•	External stylesheets with absolute or relative URLs.
+	•	Inline <style> blocks.
+	•	Concatenate all stylesheets in the order they appear in the original HTML.
+	•	For elements using inline style="", generate unique class names (e.g., .gfw-opt-x), append those definitions at the end of the CSS file, and update the HTML to use these classes instead.
+	•	Clean unused CSS selectors, ensuring no styles are removed if they are dynamically applied via JavaScript (e.g., modals, popups, expandable elements).
+	•	Minify the final CSS and save it as styles-min.css.
+	3.	HTML Update:
+	•	If not already done, create a temporary copy of the original HTML.
+	•	Remove all original <script> and <style> tags and external references to CSS and JS files.
+	•	Inject the link to styles-min.css inside the <head>.
+	•	Inject the script to load scripts-min.js just before the closing </body> tag.
+	4.	Frontend Interface:
+	•	The frontend will include:
+	•	An input field for the URL to optimize.
+	•	A button labeled “Optimize” that sends the URL to the backend.
+	•	A checkbox labeled “Optimize Images”.
+	•	A numeric input for compression level (optional, default is 99 if not specified).
+	5.	Optional: Image Optimization (when checkbox is checked):
+	•	Temporarily store all images (JPG, PNG, SVG, GIF) found in:
+	•	<img> and <source> tags.
+	•	CSS background-image declarations.
+	•	If two images share the same name (even with different extensions), rename them to avoid conflicts and update all references in HTML, CSS, or JS accordingly.
+	•	Use ImageMagick to:
+	•	Compress images using the selected compression level.
+	•	Resize images to 96 DPI.
+	•	Generate WebP versions with the same base name, saving them in a folder called opt-imgs.
+	•	Replace each <img> in HTML with a <picture> element containing the WebP version as <source> and the optimized image as fallback.
+	•	If the HTML is updated:
+	•	Review and update CSS or JS selectors to ensure visual appearance and interactivity match the original page.
+	•	For background images, update the URLs to point to the new WebP versions.
+	6.	Final Output:
+	•	Package the optimized HTML, styles-min.css, scripts-min.js, and the opt-imgs folder into a ZIP archive.
+	•	The ZIP file will be stored on the server for 24 hours.
+	•	A download link will be shown at the bottom of the app, using the HTML’s <title> plus a timestamp as the filename.
