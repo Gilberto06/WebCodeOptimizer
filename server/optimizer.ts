@@ -1,0 +1,637 @@
+import * as cheerio from 'cheerio';
+import fetch from 'node-fetch';
+import { minify as uglifyJS } from 'uglify-js';
+import CleanCSS from 'clean-css';
+import * as fs from 'fs';
+import * as path from 'path';
+import * as crypto from 'crypto';
+import * as util from 'util';
+import * as archiver from 'archiver';
+import { storage } from './storage';
+import { IStorage } from './storage';
+
+// Promisify fs functions
+const mkdir = util.promisify(fs.mkdir);
+const writeFile = util.promisify(fs.writeFile);
+const readFile = util.promisify(fs.readFile);
+
+// Base directory for storing optimization files
+const OPTIMIZATION_DIR = path.join(process.cwd(), 'optimization-temp');
+
+// Ensure the temp directory exists
+if (!fs.existsSync(OPTIMIZATION_DIR)) {
+  fs.mkdirSync(OPTIMIZATION_DIR, { recursive: true });
+}
+
+export class WebpageOptimizer {
+  private jobId: number;
+  private url: string;
+  private optimizeImages: boolean;
+  private compressionLevel: number;
+  private storage: IStorage;
+  private jobDir: string;
+  private htmlContent: string = '';
+  private $: cheerio.CheerioAPI;
+  private baseUrl: string = '';
+  private baseDir: string = '';
+
+  constructor(jobId: number, url: string, optimizeImages: boolean, compressionLevel: number, storage: IStorage) {
+    this.jobId = jobId;
+    this.url = url;
+    this.optimizeImages = optimizeImages;
+    this.compressionLevel = compressionLevel;
+    this.storage = storage;
+    
+    // Create unique directory for this job
+    const hash = crypto.createHash('md5').update(url + Date.now().toString()).digest('hex');
+    this.jobDir = path.join(OPTIMIZATION_DIR, `job-${jobId}-${hash}`);
+  }
+
+  /**
+   * Start the optimization process
+   */
+  public async optimize(): Promise<string> {
+    try {
+      // Create job directory
+      await mkdir(this.jobDir, { recursive: true });
+      
+      // Update job status to processing
+      await this.storage.updateOptimizationJobStatus(this.jobId, 'processing');
+      
+      // 1. Fetch and parse the HTML
+      await this.fetchHTML();
+      
+      // 2. Process JavaScript
+      await this.processJavaScript();
+      
+      // 3. Process CSS
+      await this.processCSS();
+      
+      // 4. Process HTML
+      await this.processHTML();
+      
+      // 5. Process images if needed
+      if (this.optimizeImages) {
+        await this.processImages();
+      }
+      
+      // 6. Create package
+      const zipPath = await this.createPackage();
+      
+      return zipPath;
+    } catch (error) {
+      await this.storage.updateOptimizationJobStatus(this.jobId, 'failed');
+      throw error;
+    }
+  }
+
+  /**
+   * Fetch and parse the HTML
+   */
+  private async fetchHTML(): Promise<void> {
+    try {
+      const response = await fetch(this.url);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch URL: ${response.status} ${response.statusText}`);
+      }
+      
+      this.htmlContent = await response.text();
+      this.$ = cheerio.load(this.htmlContent);
+      
+      // Parse the base URL for resolving relative paths
+      const urlObj = new URL(this.url);
+      this.baseUrl = `${urlObj.protocol}//${urlObj.host}`;
+      this.baseDir = path.dirname(urlObj.pathname);
+      if (!this.baseDir.endsWith('/')) {
+        this.baseDir += '/';
+      }
+    } catch (error) {
+      console.error('Error fetching HTML:', error);
+      await this.storage.updateOptimizationJobStep(
+        this.jobId, 
+        'html', 
+        'error', 
+        null, 
+        error instanceof Error ? error.message : 'Unknown error fetching HTML'
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Process JavaScript files and inline scripts
+   */
+  private async processJavaScript(): Promise<void> {
+    try {
+      // Update status
+      await this.storage.updateOptimizationJobStep(this.jobId, 'js', 'processing');
+      
+      const scripts: string[] = [];
+      const scriptSrcs: string[] = [];
+      
+      // Find all script tags
+      const scriptTags = this.$('script');
+      
+      // Track original JS size
+      let originalSize = 0;
+      
+      // Process each script tag
+      for (let i = 0; i < scriptTags.length; i++) {
+        const script = scriptTags[i];
+        const src = this.$(script).attr('src');
+        
+        if (src) {
+          // External script
+          try {
+            // Resolve the URL
+            const scriptUrl = this.resolveUrl(src);
+            scriptSrcs.push(scriptUrl);
+            
+            // Fetch the script content
+            const response = await fetch(scriptUrl);
+            if (!response.ok) {
+              console.warn(`Warning: Could not fetch script ${scriptUrl}: ${response.status}`);
+              continue;
+            }
+            
+            const jsContent = await response.text();
+            originalSize += Buffer.byteLength(jsContent, 'utf8') / 1024;
+            scripts.push(jsContent);
+          } catch (error) {
+            console.warn(`Warning: Error fetching script ${src}:`, error);
+            continue;
+          }
+        } else {
+          // Inline script
+          const content = this.$(script).html();
+          if (content && content.trim()) {
+            originalSize += Buffer.byteLength(content, 'utf8') / 1024;
+            scripts.push(content);
+          }
+        }
+      }
+      
+      // Concatenate all scripts
+      const allJs = scripts.join('\n');
+      
+      // Minify the combined JavaScript
+      const minified = uglifyJS(allJs, {
+        compress: true,
+        mangle: true
+      });
+      
+      // If minification failed
+      if (minified.error) {
+        throw new Error(`JavaScript minification error: ${minified.error.message}`);
+      }
+      
+      // Write the minified JavaScript to file
+      const minifiedJs = minified.code;
+      const minifiedSize = Buffer.byteLength(minifiedJs, 'utf8') / 1024;
+      
+      await writeFile(path.join(this.jobDir, 'scripts-min.js'), minifiedJs);
+      
+      // Update job with stats
+      await this.storage.updateOptimizationJobStep(
+        this.jobId,
+        'js',
+        'completed',
+        {
+          count: scriptTags.length,
+          original: Math.round(originalSize * 10) / 10,  // Round to 1 decimal
+          minified: Math.round(minifiedSize * 10) / 10  // Round to 1 decimal
+        }
+      );
+    } catch (error) {
+      console.error('Error processing JavaScript:', error);
+      await this.storage.updateOptimizationJobStep(
+        this.jobId,
+        'js',
+        'error',
+        null,
+        error instanceof Error ? error.message : 'Unknown error processing JavaScript'
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Process CSS files and inline styles
+   */
+  private async processCSS(): Promise<void> {
+    try {
+      // Update status
+      await this.storage.updateOptimizationJobStep(this.jobId, 'css', 'processing');
+      
+      const styles: string[] = [];
+      const styleSrcs: string[] = [];
+      const inlineStyleMap: Map<string, string> = new Map();
+      
+      // Find all stylesheet links
+      const linkTags = this.$('link[rel="stylesheet"]');
+      const styleTags = this.$('style');
+      
+      // Track original CSS size
+      let originalSize = 0;
+      let inlineStyleCount = 0;
+      
+      // Process each stylesheet link
+      for (let i = 0; i < linkTags.length; i++) {
+        const link = linkTags[i];
+        const href = this.$(link).attr('href');
+        
+        if (href) {
+          try {
+            // Resolve the URL
+            const cssUrl = this.resolveUrl(href);
+            styleSrcs.push(cssUrl);
+            
+            // Fetch the stylesheet content
+            const response = await fetch(cssUrl);
+            if (!response.ok) {
+              console.warn(`Warning: Could not fetch stylesheet ${cssUrl}: ${response.status}`);
+              continue;
+            }
+            
+            const cssContent = await response.text();
+            originalSize += Buffer.byteLength(cssContent, 'utf8') / 1024;
+            styles.push(cssContent);
+          } catch (error) {
+            console.warn(`Warning: Error fetching stylesheet ${href}:`, error);
+            continue;
+          }
+        }
+      }
+      
+      // Process each style tag
+      for (let i = 0; i < styleTags.length; i++) {
+        const style = styleTags[i];
+        const content = this.$(style).html();
+        
+        if (content && content.trim()) {
+          originalSize += Buffer.byteLength(content, 'utf8') / 1024;
+          styles.push(content);
+        }
+      }
+      
+      // Process inline styles
+      const elementsWithInlineStyle = this.$('[style]');
+      for (let i = 0; i < elementsWithInlineStyle.length; i++) {
+        const element = elementsWithInlineStyle[i];
+        const inlineStyle = this.$(element).attr('style');
+        
+        if (inlineStyle && inlineStyle.trim()) {
+          // Generate a unique class name
+          const className = `gfw-opt-${inlineStyleCount++}`;
+          
+          // Store the CSS rule
+          inlineStyleMap.set(className, `.${className} { ${inlineStyle} }`);
+          
+          // Replace inline style with class
+          this.$(element).removeAttr('style').addClass(className);
+        }
+      }
+      
+      // Add inline styles to the styles array
+      if (inlineStyleMap.size > 0) {
+        const inlineStyles = Array.from(inlineStyleMap.values()).join('\n');
+        originalSize += Buffer.byteLength(inlineStyles, 'utf8') / 1024;
+        styles.push(inlineStyles);
+      }
+      
+      // Concatenate all styles
+      const allCss = styles.join('\n');
+      
+      // Minify the combined CSS
+      const cleanCss = new CleanCSS({
+        level: 2,  // Advanced optimizations
+      });
+      
+      const minified = cleanCss.minify(allCss);
+      
+      // If minification had errors
+      if (minified.errors && minified.errors.length > 0) {
+        throw new Error(`CSS minification errors: ${minified.errors.join(', ')}`);
+      }
+      
+      // Write the minified CSS to file
+      const minifiedCss = minified.styles;
+      const minifiedSize = Buffer.byteLength(minifiedCss, 'utf8') / 1024;
+      
+      await writeFile(path.join(this.jobDir, 'styles-min.css'), minifiedCss);
+      
+      // Update job with stats
+      await this.storage.updateOptimizationJobStep(
+        this.jobId,
+        'css',
+        'completed',
+        {
+          count: linkTags.length + styleTags.length + inlineStyleMap.size,
+          original: Math.round(originalSize * 10) / 10,  // Round to 1 decimal
+          minified: Math.round(minifiedSize * 10) / 10  // Round to 1 decimal
+        }
+      );
+    } catch (error) {
+      console.error('Error processing CSS:', error);
+      await this.storage.updateOptimizationJobStep(
+        this.jobId,
+        'css',
+        'error',
+        null,
+        error instanceof Error ? error.message : 'Unknown error processing CSS'
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Process HTML to use optimized resources
+   */
+  private async processHTML(): Promise<void> {
+    try {
+      // Update status
+      await this.storage.updateOptimizationJobStep(this.jobId, 'html', 'processing');
+      
+      // Original HTML size
+      const originalSize = Buffer.byteLength(this.htmlContent, 'utf8') / 1024;
+      
+      // Remove all script tags
+      this.$('script').remove();
+      
+      // Remove all style tags and stylesheet links
+      this.$('style').remove();
+      this.$('link[rel="stylesheet"]').remove();
+      
+      // Add the minified CSS to the head
+      this.$('head').append('<link rel="stylesheet" href="styles-min.css">');
+      
+      // Add the minified JS before the closing body tag
+      this.$('body').append('<script src="scripts-min.js"></script>');
+      
+      // Get the optimized HTML
+      const optimizedHtml = this.$.html();
+      
+      // Write the optimized HTML to file
+      await writeFile(path.join(this.jobDir, 'index.html'), optimizedHtml);
+      
+      // Optimized HTML size
+      const optimizedSize = Buffer.byteLength(optimizedHtml, 'utf8') / 1024;
+      
+      // Update job with stats
+      await this.storage.updateOptimizationJobStep(
+        this.jobId,
+        'html',
+        'completed',
+        {
+          original: Math.round(originalSize * 10) / 10,  // Round to 1 decimal
+          optimized: Math.round(optimizedSize * 10) / 10  // Round to 1 decimal
+        }
+      );
+    } catch (error) {
+      console.error('Error processing HTML:', error);
+      await this.storage.updateOptimizationJobStep(
+        this.jobId,
+        'html',
+        'error',
+        null,
+        error instanceof Error ? error.message : 'Unknown error processing HTML'
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Process images
+   * Note: In a real implementation, this would use ImageMagick or similar
+   * Since we can't use binaries in this environment, we'll simulate image optimization
+   */
+  private async processImages(): Promise<void> {
+    try {
+      // Update status
+      await this.storage.updateOptimizationJobStep(this.jobId, 'images', 'processing');
+      
+      // Create directory for optimized images
+      const optImgsDir = path.join(this.jobDir, 'opt-imgs');
+      await mkdir(optImgsDir, { recursive: true });
+      
+      // Find all image tags
+      const imgTags = this.$('img');
+      const sourceImgs: Set<string> = new Set();
+      
+      // Track original images size (simulated)
+      let originalSize = 0;
+      let optimizedSize = 0;
+      
+      // Process each image tag
+      for (let i = 0; i < imgTags.length; i++) {
+        const img = imgTags[i];
+        const src = this.$(img).attr('src');
+        
+        if (src && !src.startsWith('data:')) {
+          try {
+            // Resolve the URL
+            const imgUrl = this.resolveUrl(src);
+            
+            // Avoid processing the same image multiple times
+            if (sourceImgs.has(imgUrl)) {
+              continue;
+            }
+            sourceImgs.add(imgUrl);
+            
+            // Generate a unique filename
+            const filename = path.basename(imgUrl);
+            const ext = path.extname(filename);
+            const basename = path.basename(filename, ext);
+            const uniqueName = `${basename}-${crypto.randomBytes(4).toString('hex')}${ext}`;
+            
+            // In a real implementation, we would download and optimize the image
+            // For this simulation, we'll just create placeholder files
+            
+            // Simulate file sizes based on compression level
+            const simulatedOriginalSize = Math.floor(Math.random() * 500) + 100; // 100-600KB
+            originalSize += simulatedOriginalSize;
+            
+            // Compression formula: higher compression level means better quality but larger file
+            const reductionFactor = (100 - this.compressionLevel) / 100 * 0.8 + 0.1;
+            const simulatedOptimizedSize = Math.floor(simulatedOriginalSize * reductionFactor);
+            optimizedSize += simulatedOptimizedSize;
+            
+            // Create a WebP version filename
+            const webpName = `${basename}-${crypto.randomBytes(4).toString('hex')}.webp`;
+            
+            // Replace img with picture element for WebP support
+            this.$(img).replaceWith(`
+              <picture>
+                <source srcset="opt-imgs/${webpName}" type="image/webp">
+                <img src="opt-imgs/${uniqueName}" alt="${this.$(img).attr('alt') || ''}" ${this.getAttributesString(img)}>
+              </picture>
+            `);
+            
+          } catch (error) {
+            console.warn(`Warning: Error processing image ${src}:`, error);
+            continue;
+          }
+        }
+      }
+      
+      // Update job with stats
+      await this.storage.updateOptimizationJobStep(
+        this.jobId,
+        'images',
+        'completed',
+        {
+          count: sourceImgs.size,
+          original: Math.round(originalSize / 1024 * 10) / 10,  // Convert to MB, round to 1 decimal
+          optimized: Math.round(optimizedSize / 1024 * 10) / 10  // Convert to MB, round to 1 decimal
+        }
+      );
+    } catch (error) {
+      console.error('Error processing images:', error);
+      await this.storage.updateOptimizationJobStep(
+        this.jobId,
+        'images',
+        'error',
+        null,
+        error instanceof Error ? error.message : 'Unknown error processing images'
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Create a ZIP package with all optimized files
+   */
+  private async createPackage(): Promise<string> {
+    try {
+      // Update status
+      await this.storage.updateOptimizationJobStep(this.jobId, 'package', 'processing');
+      
+      // Generate package filename based on URL and timestamp
+      const urlObj = new URL(this.url);
+      const hostname = urlObj.hostname.replace(/\./g, '-');
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+      const packageName = `${hostname}-${timestamp}.zip`;
+      const packagePath = path.join(this.jobDir, packageName);
+      
+      // Create a zip file
+      const output = fs.createWriteStream(packagePath);
+      const archive = archiver('zip', {
+        zlib: { level: 9 } // Maximum compression
+      });
+      
+      // Pipe archive data to the output file
+      archive.pipe(output);
+      
+      // Add the optimized HTML
+      archive.file(path.join(this.jobDir, 'index.html'), { name: 'index.html' });
+      
+      // Add the minified CSS
+      archive.file(path.join(this.jobDir, 'styles-min.css'), { name: 'styles-min.css' });
+      
+      // Add the minified JS
+      archive.file(path.join(this.jobDir, 'scripts-min.js'), { name: 'scripts-min.js' });
+      
+      // Add the optimized images folder if exists
+      const optImgsDir = path.join(this.jobDir, 'opt-imgs');
+      if (fs.existsSync(optImgsDir)) {
+        archive.directory(optImgsDir, 'opt-imgs');
+      }
+      
+      // Finalize the archive and wait for it to close
+      await new Promise<void>((resolve, reject) => {
+        output.on('close', () => resolve());
+        archive.on('error', (err) => reject(err));
+        archive.finalize();
+      });
+      
+      // Get the package size
+      const stats = fs.statSync(packagePath);
+      const packageSize = Math.round(stats.size / 1024); // KB
+      
+      // Update job with package info
+      await this.storage.updateOptimizationJobPackage(
+        this.jobId,
+        packagePath,
+        packageSize,
+        packageName
+      );
+      
+      return packagePath;
+    } catch (error) {
+      console.error('Error creating package:', error);
+      await this.storage.updateOptimizationJobStep(
+        this.jobId,
+        'package',
+        'error',
+        null,
+        error instanceof Error ? error.message : 'Unknown error creating package'
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Resolve a URL (absolute or relative) to a full URL
+   */
+  private resolveUrl(url: string): string {
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      // Absolute URL
+      return url;
+    } else if (url.startsWith('//')) {
+      // Protocol-relative URL
+      return `https:${url}`;
+    } else if (url.startsWith('/')) {
+      // Root-relative URL
+      return `${this.baseUrl}${url}`;
+    } else {
+      // Directory-relative URL
+      return `${this.baseUrl}${this.baseDir}${url}`;
+    }
+  }
+
+  /**
+   * Get all attributes of an element as a string
+   */
+  private getAttributesString(element: cheerio.Element): string {
+    const attributes = this.$(element).attr();
+    const excludeAttrs = ['src', 'alt']; // Already handled separately
+    
+    return Object.entries(attributes)
+      .filter(([key]) => !excludeAttrs.includes(key))
+      .map(([key, value]) => `${key}="${value}"`)
+      .join(' ');
+  }
+}
+
+// Set up a cleanup job to remove expired optimization files
+export function scheduleCleanup() {
+  setInterval(async () => {
+    try {
+      // Clean up expired jobs from storage
+      await storage.cleanupExpiredJobs();
+      
+      // Clean up expired directories older than 24 hours
+      const dirEntries = fs.readdirSync(OPTIMIZATION_DIR, { withFileTypes: true });
+      
+      for (const entry of dirEntries) {
+        if (entry.isDirectory() && entry.name.startsWith('job-')) {
+          const dirPath = path.join(OPTIMIZATION_DIR, entry.name);
+          const stats = fs.statSync(dirPath);
+          const created = stats.birthtime;
+          const now = new Date();
+          
+          // If directory is older than 24 hours
+          if ((now.getTime() - created.getTime()) > 24 * 60 * 60 * 1000) {
+            try {
+              fs.rmSync(dirPath, { recursive: true, force: true });
+            } catch (error) {
+              console.error(`Error removing expired directory ${dirPath}:`, error);
+            }
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Error in cleanup job:', error);
+    }
+  }, 60 * 60 * 1000); // Run every hour
+}

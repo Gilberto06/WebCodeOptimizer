@@ -1,0 +1,153 @@
+import { useState } from 'react';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Slider } from '@/components/ui/slider';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
+import { RotateCw, Link } from 'lucide-react';
+
+interface OptimizationFormProps {
+  onSubmit: (url: string, optimizeImages: boolean, compressionLevel: number) => void;
+  isOptimizing: boolean;
+}
+
+export default function OptimizationForm({ onSubmit, isOptimizing }: OptimizationFormProps) {
+  const [url, setUrl] = useState('');
+  const [optimizeImages, setOptimizeImages] = useState(true);
+  const [compressionLevel, setCompressionLevel] = useState(80);
+
+  const handleSubmit = () => {
+    if (url) {
+      onSubmit(url, optimizeImages, compressionLevel);
+    }
+  };
+
+  return (
+    <Card className="bg-white mb-6">
+      <CardContent className="p-4 sm:p-6">
+        <h3 className="text-lg font-medium text-gray-900 mb-4">Webpage to Optimize</h3>
+        
+        <div className="mb-4">
+          <Label htmlFor="url" className="block text-sm font-medium text-gray-700 mb-1">URL</Label>
+          <div className="relative rounded-md shadow-sm">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <Link className="h-4 w-4 text-gray-400" />
+            </div>
+            <Input
+              type="url"
+              id="url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://example.com"
+              className="pl-10 pr-12"
+            />
+            {url && (
+              <div className="absolute inset-y-0 right-0 flex items-center">
+                <Button 
+                  onClick={() => setUrl('')}
+                  type="button" 
+                  variant="ghost"
+                  size="sm"
+                  className="h-full px-2 rounded-none"
+                >
+                  <span className="sr-only">Clear</span>
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="h-4 w-4 text-gray-400 hover:text-gray-600"
+                  >
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                </Button>
+              </div>
+            )}
+          </div>
+          <p className="mt-1 text-xs text-gray-500">Enter the complete URL of the webpage you want to optimize</p>
+        </div>
+
+        <div className="mb-5 grid grid-cols-1 gap-y-4 sm:grid-cols-2 sm:gap-x-6">
+          <div>
+            <div className="flex items-center space-x-2">
+              <Checkbox 
+                id="optimizeImages" 
+                checked={optimizeImages}
+                onCheckedChange={(checked) => setOptimizeImages(checked === true)}
+              />
+              <Label htmlFor="optimizeImages" className="text-sm text-gray-700">
+                Optimize Images
+              </Label>
+            </div>
+            <p className="mt-1 text-xs text-gray-500 ml-6">Compress and convert images to WebP format</p>
+          </div>
+
+          {optimizeImages && (
+            <div className="transition-all duration-200 ease-in-out">
+              <Label htmlFor="compressionLevel" className="block text-sm font-medium text-gray-700 mb-1">
+                Compression Level
+              </Label>
+              <div className="flex items-center space-x-2">
+                <Slider
+                  id="compressionLevel"
+                  value={[compressionLevel]}
+                  min={1}
+                  max={100}
+                  step={1}
+                  onValueChange={(value) => setCompressionLevel(value[0])}
+                  className="w-full"
+                />
+                <span className="text-sm font-medium w-8 text-gray-700">{compressionLevel}</span>
+              </div>
+              <div className="flex justify-between text-xs text-gray-500 mt-1">
+                <span>Lower Quality</span>
+                <span>Higher Quality</span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <Separator className="mb-4" />
+
+        <div className="flex justify-end">
+          <Button
+            onClick={handleSubmit}
+            disabled={!url || isOptimizing}
+            className="inline-flex items-center"
+          >
+            {isOptimizing ? (
+              <>
+                <RotateCw className="mr-2 h-4 w-4 animate-spin" />
+                <span>Optimizing...</span>
+              </>
+            ) : (
+              <>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="mr-2 h-4 w-4"
+                >
+                  <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                  <path d="M12 9v4" />
+                  <path d="M12 17h.01" />
+                </svg>
+                <span>Optimize</span>
+              </>
+            )}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
