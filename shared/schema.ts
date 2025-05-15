@@ -101,6 +101,7 @@ export type OptimizationStep = {
 export type OptimizationProgress = {
   jobId: number;
   status: string;
+  error?: string;
   steps: {
     js: OptimizationStep;
     css: OptimizationStep;

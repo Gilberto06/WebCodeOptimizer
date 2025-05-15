@@ -122,7 +122,7 @@ export function useOptimization({ jobId, setJobId }: UseOptimizationProps) {
           
           toast({
             title: 'Optimization Failed',
-            description: 'The optimization process failed. Please try again.',
+            description: progress.error || 'The optimization process failed. Please try again.',
             variant: 'destructive'
           });
         }

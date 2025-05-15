@@ -86,6 +86,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       };
       
+      // Include error message if job failed
+      if (job.status === 'failed' && job.error) {
+        progress.error = job.error;
+      }
+      
       // Add details for completed steps
       if (job.originalSizes?.js !== undefined && job.optimizedSizes?.js !== undefined) {
         progress.steps.js.details = {
@@ -232,7 +237,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Send the file for download
-      res.download(job.packagePath, job.packageName);
+      if (job.packageName) {
+        res.download(job.packagePath, job.packageName);
+      } else {
+        res.download(job.packagePath);
+      }
     } catch (error) {
       console.error("Error downloading package:", error);
       res.status(500).json({ error: "Failed to download package" });

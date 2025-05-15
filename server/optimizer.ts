@@ -90,7 +90,16 @@ export class WebpageOptimizer {
    */
   private async fetchHTML(): Promise<void> {
     try {
-      const response = await fetch(this.url);
+      // Add headers to bypass basic restrictions
+      const headers = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.5',
+        'Connection': 'keep-alive',
+        'Upgrade-Insecure-Requests': '1'
+      };
+      
+      const response = await fetch(this.url, { headers });
       if (!response.ok) {
         throw new Error(`Failed to fetch URL: ${response.status} ${response.statusText}`);
       }
@@ -107,14 +116,32 @@ export class WebpageOptimizer {
       }
     } catch (error) {
       console.error('Error fetching HTML:', error);
+      let errorMsg = 'Unknown error fetching HTML';
+      
+      if (error instanceof Error) {
+        errorMsg = error.message;
+      }
+      
+      // Provide more helpful error message for common issues
+      if (errorMsg.includes('ENOTFOUND')) {
+        errorMsg = `Cannot resolve the hostname in URL: ${this.url}. Please check if the URL is correct.`;
+      } else if (errorMsg.includes('ETIMEDOUT') || errorMsg.includes('ECONNREFUSED')) {
+        errorMsg = `Connection to ${this.url} failed. The server might be down or blocking requests.`;
+      } else if (errorMsg.includes('certificate')) {
+        errorMsg = `SSL certificate issue with ${this.url}. The website might have an invalid certificate.`;
+      } else if (errorMsg.includes('CORS')) {
+        errorMsg = `CORS policy prevented accessing ${this.url}. The website doesn't allow external access.`;
+      }
+      
+      await this.storage.updateOptimizationJobStatus(this.jobId, 'failed');
       await this.storage.updateOptimizationJobStep(
         this.jobId, 
         'html', 
         'error', 
         null, 
-        error instanceof Error ? error.message : 'Unknown error fetching HTML'
+        errorMsg
       );
-      throw error;
+      throw new Error(errorMsg);
     }
   }
 
@@ -132,8 +159,33 @@ export class WebpageOptimizer {
       // Find all script tags
       const scriptTags = this.$('script');
       
+      // If no scripts found, create an empty JS file and complete
+      if (scriptTags.length === 0) {
+        await writeFile(path.join(this.jobDir, 'scripts-min.js'), '// No JavaScript found on the page');
+        await this.storage.updateOptimizationJobStep(
+          this.jobId,
+          'js',
+          'completed',
+          {
+            count: 0,
+            original: 0,
+            minified: 0
+          }
+        );
+        return;
+      }
+      
       // Track original JS size
       let originalSize = 0;
+      
+      // Add headers for external requests
+      const headers = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+        'Accept': '*/*',
+        'Accept-Language': 'en-US,en;q=0.5',
+        'Connection': 'keep-alive',
+        'Referer': this.url
+      };
       
       // Process each script tag
       for (let i = 0; i < scriptTags.length; i++) {
@@ -148,7 +200,7 @@ export class WebpageOptimizer {
             scriptSrcs.push(scriptUrl);
             
             // Fetch the script content
-            const response = await fetch(scriptUrl);
+            const response = await fetch(scriptUrl, { headers });
             if (!response.ok) {
               console.warn(`Warning: Could not fetch script ${scriptUrl}: ${response.status}`);
               continue;
@@ -156,7 +208,7 @@ export class WebpageOptimizer {
             
             const jsContent = await response.text();
             originalSize += Buffer.byteLength(jsContent, 'utf8') / 1024;
-            scripts.push(jsContent);
+            scripts.push(`// Source: ${scriptUrl}\n${jsContent}`);
           } catch (error) {
             console.warn(`Warning: Error fetching script ${src}:`, error);
             continue;
@@ -166,27 +218,55 @@ export class WebpageOptimizer {
           const content = this.$(script).html();
           if (content && content.trim()) {
             originalSize += Buffer.byteLength(content, 'utf8') / 1024;
-            scripts.push(content);
+            scripts.push(`// Inline script\n${content}`);
           }
         }
       }
       
-      // Concatenate all scripts
-      const allJs = scripts.join('\n');
-      
-      // Minify the combined JavaScript
-      const minified = uglifyJS(allJs, {
-        compress: true,
-        mangle: true
-      });
-      
-      // If minification failed
-      if (minified.error) {
-        throw new Error(`JavaScript minification error: ${minified.error.message}`);
+      // If we couldn't fetch any JS, create an empty file with a comment
+      if (scripts.length === 0) {
+        await writeFile(path.join(this.jobDir, 'scripts-min.js'), '// Could not process JavaScript from the page');
+        await this.storage.updateOptimizationJobStep(
+          this.jobId,
+          'js',
+          'completed',
+          {
+            count: scriptTags.length,
+            original: 0,
+            minified: 0
+          }
+        );
+        return;
       }
       
-      // Write the minified JavaScript to file
-      const minifiedJs = minified.code;
+      // Concatenate all scripts
+      const allJs = scripts.join('\n\n');
+      
+      // Try to minify or fallback to original if minification fails
+      let minifiedJs = '';
+      let minificationFailed = false;
+      
+      try {
+        // Minify the combined JavaScript
+        const minified = uglifyJS(allJs, {
+          compress: true,
+          mangle: true
+        });
+        
+        // If minification failed
+        if (minified.error) {
+          minificationFailed = true;
+          throw new Error(`JavaScript minification error: ${minified.error.message}`);
+        }
+        
+        minifiedJs = minified.code;
+      } catch (error) {
+        console.warn('JavaScript minification failed, using original:', error);
+        minificationFailed = true;
+        minifiedJs = allJs;
+      }
+      
+      // Write the JavaScript to file (minified or original if minification failed)
       const minifiedSize = Buffer.byteLength(minifiedJs, 'utf8') / 1024;
       
       await writeFile(path.join(this.jobDir, 'scripts-min.js'), minifiedJs);
@@ -204,14 +284,22 @@ export class WebpageOptimizer {
       );
     } catch (error) {
       console.error('Error processing JavaScript:', error);
+      
+      // Create an empty JS file so we can continue
+      await writeFile(path.join(this.jobDir, 'scripts-min.js'), '// Error processing JavaScript');
+      
+      let errorMsg = 'Unknown error processing JavaScript';
+      if (error instanceof Error) {
+        errorMsg = error.message;
+      }
+      
       await this.storage.updateOptimizationJobStep(
         this.jobId,
         'js',
         'error',
         null,
-        error instanceof Error ? error.message : 'Unknown error processing JavaScript'
+        errorMsg
       );
-      throw error;
     }
   }
 
