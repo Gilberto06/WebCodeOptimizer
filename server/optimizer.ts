@@ -541,65 +541,219 @@ export class WebpageOptimizer {
       const optImgsDir = path.join(this.jobDir, 'opt-imgs');
       await mkdir(optImgsDir, { recursive: true });
       
-      // Find all image tags
-      const imgTags = this.$('img');
+      // Process source map to track processed images and their optimized paths
+      const processedImages: Map<string, {optimizedPath: string, webpPath: string}> = new Map();
       const sourceImgs: Set<string> = new Set();
       
       // Track original images size (simulated)
       let originalSize = 0;
       let optimizedSize = 0;
       
-      // Process each image tag
-      for (let i = 0; i < imgTags.length; i++) {
-        const img = imgTags[i];
+      // First collect all image URLs (from img tags, source tags, and preload links)
+      const allImageUrls = new Set<string>();
+      
+      // 1. Find all image tags
+      this.$('img').each((_, img) => {
         const src = this.$(img).attr('src');
-        
         if (src && !src.startsWith('data:')) {
-          try {
-            // Resolve the URL
-            const imgUrl = this.resolveUrl(src);
-            
-            // Avoid processing the same image multiple times
-            if (sourceImgs.has(imgUrl)) {
-              continue;
+          allImageUrls.add(this.resolveUrl(src));
+        }
+        
+        // Also check srcset
+        const srcset = this.$(img).attr('srcset');
+        if (srcset) {
+          srcset.split(',').forEach(srcPart => {
+            const url = srcPart.trim().split(' ')[0];
+            if (url && !url.startsWith('data:')) {
+              allImageUrls.add(this.resolveUrl(url));
             }
-            sourceImgs.add(imgUrl);
-            
-            // Generate a unique filename
-            const filename = path.basename(imgUrl);
-            const ext = path.extname(filename);
-            const basename = path.basename(filename, ext);
-            const uniqueName = `${basename}-${crypto.randomBytes(4).toString('hex')}${ext}`;
-            
-            // In a real implementation, we would download and optimize the image
-            // For this simulation, we'll just create placeholder files
-            
-            // Simulate file sizes based on compression level
-            const simulatedOriginalSize = Math.floor(Math.random() * 500) + 100; // 100-600KB
-            originalSize += simulatedOriginalSize;
-            
-            // Compression formula: higher compression level means better quality but larger file
-            const reductionFactor = (100 - this.compressionLevel) / 100 * 0.8 + 0.1;
-            const simulatedOptimizedSize = Math.floor(simulatedOriginalSize * reductionFactor);
-            optimizedSize += simulatedOptimizedSize;
-            
-            // Create a WebP version filename
-            const webpName = `${basename}-${crypto.randomBytes(4).toString('hex')}.webp`;
-            
-            // Replace img with picture element for WebP support
-            this.$(img).replaceWith(`
-              <picture>
-                <source srcset="opt-imgs/${webpName}" type="image/webp">
-                <img src="opt-imgs/${uniqueName}" alt="${this.$(img).attr('alt') || ''}" ${this.getAttributesString(img)}>
-              </picture>
-            `);
-            
-          } catch (error) {
-            console.warn(`Warning: Error processing image ${src}:`, error);
+          });
+        }
+      });
+      
+      // 2. Find all source tags with images
+      this.$('source').each((_, source) => {
+        const srcset = this.$(source).attr('srcset');
+        if (srcset) {
+          srcset.split(',').forEach(srcPart => {
+            const url = srcPart.trim().split(' ')[0];
+            if (url && !url.startsWith('data:')) {
+              allImageUrls.add(this.resolveUrl(url));
+            }
+          });
+        }
+      });
+      
+      // 3. Find all image preloads
+      this.$('link[rel="preload"][as="image"]').each((_, link) => {
+        const href = this.$(link).attr('href');
+        if (href && !href.startsWith('data:')) {
+          allImageUrls.add(this.resolveUrl(href));
+        }
+        
+        // Also check imagesrcset attribute
+        const imagesrcset = this.$(link).attr('imagesrcset');
+        if (imagesrcset) {
+          imagesrcset.split(',').forEach(srcPart => {
+            const url = srcPart.trim().split(' ')[0];
+            if (url && !url.startsWith('data:')) {
+              allImageUrls.add(this.resolveUrl(url));
+            }
+          });
+        }
+      });
+      
+      // Process each unique image
+      for (const imgUrl of Array.from(allImageUrls)) {
+        try {
+          // Avoid processing the same image multiple times
+          if (sourceImgs.has(imgUrl)) {
             continue;
           }
+          sourceImgs.add(imgUrl);
+          
+          // Generate a unique filename
+          const filename = path.basename(imgUrl);
+          const ext = path.extname(filename).toLowerCase();
+          const basename = path.basename(filename, ext);
+          const uniqueName = `${basename}-${crypto.randomBytes(4).toString('hex')}${ext}`;
+          
+          // Create a WebP version filename
+          const webpName = `${basename}-${crypto.randomBytes(4).toString('hex')}.webp`;
+          
+          // In a real implementation, we would download and optimize the image
+          // For this simulation, we'll just create placeholder files
+          
+          // Simulate file sizes based on compression level
+          const simulatedOriginalSize = Math.floor(Math.random() * 500) + 100; // 100-600KB
+          originalSize += simulatedOriginalSize;
+          
+          // Compression formula: higher compression level means better quality but larger file
+          const reductionFactor = (100 - this.compressionLevel) / 100 * 0.8 + 0.1;
+          const simulatedOptimizedSize = Math.floor(simulatedOriginalSize * reductionFactor);
+          optimizedSize += simulatedOptimizedSize;
+          
+          // Track the processed image
+          processedImages.set(imgUrl, {
+            optimizedPath: `opt-imgs/${uniqueName}`,
+            webpPath: `opt-imgs/${webpName}`
+          });
+        } catch (error) {
+          console.warn(`Warning: Error processing image ${imgUrl}:`, error);
+          continue;
         }
       }
+      
+      // Now update all image references in the HTML
+      
+      // 1. Update all img tags
+      this.$('img').each((_, img) => {
+        const imgEl = this.$(img);
+        const src = imgEl.attr('src');
+        
+        if (src && !src.startsWith('data:')) {
+          const resolvedSrc = this.resolveUrl(src);
+          const processedImg = processedImages.get(resolvedSrc);
+          
+          if (processedImg) {
+            // If it's already in a picture element, just update the src
+            if (imgEl.parent().is('picture')) {
+              imgEl.attr('src', processedImg.optimizedPath);
+            } else {
+              // Replace with picture element
+              const attributes = this.getAttributesString(img);
+              imgEl.replaceWith(`
+                <picture>
+                  <source srcset="${processedImg.webpPath}" type="image/webp">
+                  <img src="${processedImg.optimizedPath}" alt="${imgEl.attr('alt') || ''}" ${attributes}>
+                </picture>
+              `);
+            }
+          }
+        }
+        
+        // Also update srcset if present
+        const srcset = imgEl.attr('srcset');
+        if (srcset) {
+          const newSrcset = srcset.split(',').map(srcPart => {
+            const parts = srcPart.trim().split(' ');
+            const url = parts[0];
+            if (url && !url.startsWith('data:')) {
+              const resolvedUrl = this.resolveUrl(url);
+              const processedImg = processedImages.get(resolvedUrl);
+              if (processedImg) {
+                parts[0] = processedImg.optimizedPath;
+              }
+            }
+            return parts.join(' ');
+          }).join(', ');
+          
+          imgEl.attr('srcset', newSrcset);
+        }
+      });
+      
+      // 2. Update all source tags
+      this.$('source').each((_, source) => {
+        const sourceEl = this.$(source);
+        const srcset = sourceEl.attr('srcset');
+        
+        if (srcset) {
+          const newSrcset = srcset.split(',').map(srcPart => {
+            const parts = srcPart.trim().split(' ');
+            const url = parts[0];
+            if (url && !url.startsWith('data:')) {
+              const resolvedUrl = this.resolveUrl(url);
+              const processedImg = processedImages.get(resolvedUrl);
+              if (processedImg) {
+                // Use WebP version if the source is in a picture element and doesn't already specify a type
+                if (sourceEl.parent().is('picture') && !sourceEl.attr('type')) {
+                  parts[0] = processedImg.webpPath;
+                  sourceEl.attr('type', 'image/webp');
+                } else {
+                  parts[0] = processedImg.optimizedPath;
+                }
+              }
+            }
+            return parts.join(' ');
+          }).join(', ');
+          
+          sourceEl.attr('srcset', newSrcset);
+        }
+      });
+      
+      // 3. Update all preload links for images
+      this.$('link[rel="preload"][as="image"]').each((_, link) => {
+        const linkEl = this.$(link);
+        const href = linkEl.attr('href');
+        
+        if (href && !href.startsWith('data:')) {
+          const resolvedHref = this.resolveUrl(href);
+          const processedImg = processedImages.get(resolvedHref);
+          
+          if (processedImg) {
+            linkEl.attr('href', processedImg.optimizedPath);
+          }
+        }
+        
+        // Also update imagesrcset attribute
+        const imagesrcset = linkEl.attr('imagesrcset');
+        if (imagesrcset) {
+          const newSrcset = imagesrcset.split(',').map(srcPart => {
+            const parts = srcPart.trim().split(' ');
+            const url = parts[0];
+            if (url && !url.startsWith('data:')) {
+              const resolvedUrl = this.resolveUrl(url);
+              const processedImg = processedImages.get(resolvedUrl);
+              if (processedImg) {
+                parts[0] = processedImg.optimizedPath;
+              }
+            }
+            return parts.join(' ');
+          }).join(', ');
+          
+          linkEl.attr('imagesrcset', newSrcset);
+        }
+      });
       
       // Update job with stats
       await this.storage.updateOptimizationJobStep(
@@ -621,7 +775,6 @@ export class WebpageOptimizer {
         null,
         error instanceof Error ? error.message : 'Unknown error processing images'
       );
-      throw error;
     }
   }
 
@@ -719,9 +872,11 @@ export class WebpageOptimizer {
   /**
    * Get all attributes of an element as a string
    */
-  private getAttributesString(element: cheerio.Element): string {
+  private getAttributesString(element: any): string {
     const attributes = this.$(element).attr();
     const excludeAttrs = ['src', 'alt']; // Already handled separately
+    
+    if (!attributes) return '';
     
     return Object.entries(attributes)
       .filter(([key]) => !excludeAttrs.includes(key))
