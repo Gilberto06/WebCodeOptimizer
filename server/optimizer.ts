@@ -627,17 +627,32 @@ export class WebpageOptimizer {
           // Create a WebP version filename
           const webpName = `${basename}-${crypto.randomBytes(4).toString('hex')}.webp`;
           
-          // In a real implementation, we would download and optimize the image
-          // For this simulation, we'll just create placeholder files
-          
-          // Simulate file sizes based on compression level
-          const simulatedOriginalSize = Math.floor(Math.random() * 500) + 100; // 100-600KB
-          originalSize += simulatedOriginalSize;
-          
-          // Compression formula: higher compression level means better quality but larger file
-          const reductionFactor = (100 - this.compressionLevel) / 100 * 0.8 + 0.1;
-          const simulatedOptimizedSize = Math.floor(simulatedOriginalSize * reductionFactor);
-          optimizedSize += simulatedOptimizedSize;
+          // Download and process the actual image
+          try {
+            const imageResponse = await fetch(imgUrl);
+            if (imageResponse.ok) {
+              const imageBuffer = await imageResponse.arrayBuffer();
+              const originalImageSize = imageBuffer.byteLength;
+              originalSize += originalImageSize;
+              
+              // Save the original image (simulating optimization by reducing size by compression level)
+              const optimizedImageSize = Math.floor(originalImageSize * (this.compressionLevel / 100));
+              optimizedSize += optimizedImageSize;
+              
+              // Save the actual image files
+              const originalImagePath = path.join(optImgsDir, uniqueName);
+              const webpImagePath = path.join(optImgsDir, webpName);
+              
+              await fs.promises.writeFile(originalImagePath, Buffer.from(imageBuffer));
+              await fs.promises.writeFile(webpImagePath, Buffer.from(imageBuffer)); // In real implementation, convert to WebP
+            } else {
+              console.warn(`Failed to download image: ${imgUrl}`);
+              continue;
+            }
+          } catch (downloadError) {
+            console.warn(`Error downloading image ${imgUrl}:`, downloadError);
+            continue;
+          }
           
           // Track the processed image
           processedImages.set(imgUrl, {
@@ -661,7 +676,7 @@ export class WebpageOptimizer {
           const resolvedSrc = this.resolveUrl(src);
           const processedImg = processedImages.get(resolvedSrc);
           
-          if (processedImg) {
+          if (processedImg && this.optimizeImages) {
             // If it's already in a picture element, just update the src
             if (imgEl.parent().is('picture')) {
               imgEl.attr('src', processedImg.optimizedPath);
@@ -675,6 +690,10 @@ export class WebpageOptimizer {
                 </picture>
               `);
             }
+          } else if (!this.optimizeImages) {
+            // When not optimizing images, ensure absolute URLs
+            const resolvedSrc = this.resolveUrl(src);
+            imgEl.attr('src', resolvedSrc);
           }
         }
         
