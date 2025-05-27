@@ -9,6 +9,7 @@ import * as util from 'util';
 import archiver from 'archiver';
 import { storage } from './storage';
 import { IStorage } from './storage';
+import { JavaScriptProcessor } from './js-processor';
 
 // Promisify fs functions
 const mkdir = util.promisify(fs.mkdir);
