@@ -55,28 +55,45 @@ export class JavaScriptProcessor {
       const scriptsDir = path.join(this.jobDir, 'opt-scripts');
       await mkdir(scriptsDir, { recursive: true });
       
-      // Process each script individually to preserve execution order and dependencies
+      // Separate scripts into categories
+      const localScripts: string[] = [];
+      const inlineScripts: string[] = [];
+      let localScriptSize = 0;
+      let inlineScriptSize = 0;
+      
+      // Process each script and categorize
       for (let i = 0; i < scriptTags.length; i++) {
         const script = scriptTags[i];
         const src = this.$(script).attr('src');
-        let scriptContent = '';
-        let scriptName = '';
         
         if (src) {
-          // External script
+          // Check if it's a third-party/CDN script
+          const scriptUrl = this.resolveUrl(src);
+          if (this.isThirdPartyScript(scriptUrl)) {
+            // Keep third-party scripts external and unchanged
+            console.log(`Keeping third-party script external: ${scriptUrl}`);
+            processedCount++;
+            continue;
+          }
+          
+          // Local/same-domain script - download and optimize
           try {
-            const scriptUrl = this.resolveUrl(src);
             const response = await fetch(scriptUrl, { headers });
             if (!response.ok) {
               console.warn(`Warning: Could not fetch script ${scriptUrl}: ${response.status}`);
               continue;
             }
             
-            scriptContent = await response.text();
-            // Generate meaningful filename
-            const urlPath = new URL(scriptUrl).pathname;
-            const originalName = path.basename(urlPath) || `script-${i}`;
-            scriptName = originalName.endsWith('.js') ? originalName : `${originalName}.js`;
+            const scriptContent = await response.text();
+            const originalSize = Buffer.byteLength(scriptContent, 'utf8') / 1024;
+            localScriptSize += originalSize;
+            totalOriginalSize += originalSize;
+            
+            localScripts.push(`// Source: ${scriptUrl}\n${scriptContent}`);
+            
+            // Remove the script tag - it will be included in combined file
+            this.$(script).remove();
+            processedCount++;
           } catch (error) {
             console.warn(`Warning: Error fetching script ${src}:`, error);
             continue;
@@ -86,33 +103,32 @@ export class JavaScriptProcessor {
           const inlineContent = this.$(script).html() || '';
           if (!inlineContent.trim()) continue;
           
-          scriptContent = inlineContent;
-          scriptName = `inline-${i}.js`;
+          const originalSize = Buffer.byteLength(inlineContent, 'utf8') / 1024;
+          inlineScriptSize += originalSize;
+          totalOriginalSize += originalSize;
+          
+          // Clean up HTML entities
+          const cleanContent = inlineContent.replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&');
+          inlineScripts.push(`// Inline script ${i}\n${cleanContent}`);
+          
+          // Remove the script tag - it will be included in combined file
+          this.$(script).remove();
+          processedCount++;
         }
-        
-        if (!scriptContent.trim()) continue;
-        
-        const originalSize = Buffer.byteLength(scriptContent, 'utf8') / 1024;
-        totalOriginalSize += originalSize;
-        
-        // Optimize script content (very conservative approach)
-        const optimizedContent = this.optimizeScript(scriptContent);
+      }
+      
+      // Combine and optimize local scripts if any
+      if (localScripts.length > 0 || inlineScripts.length > 0) {
+        const allLocalJs = [...localScripts, ...inlineScripts].join('\n\n');
+        const optimizedContent = this.optimizeScript(allLocalJs);
         const optimizedSize = Buffer.byteLength(optimizedContent, 'utf8') / 1024;
         totalOptimizedSize += optimizedSize;
         
-        // Write optimized script to file
-        await writeFile(path.join(scriptsDir, scriptName), optimizedContent);
+        // Write combined local scripts
+        await writeFile(path.join(scriptsDir, 'combined-local.js'), optimizedContent);
         
-        // Update HTML to reference optimized script
-        if (src) {
-          // Update external script src
-          this.$(script).attr('src', `opt-scripts/${scriptName}`);
-        } else {
-          // Replace inline script with external reference
-          this.$(script).replaceWith(`<script src="opt-scripts/${scriptName}"></script>`);
-        }
-        
-        processedCount++;
+        // Add the combined script at the end of body (to ensure all third-party scripts load first)
+        this.$('body').append('\n<script src="opt-scripts/combined-local.js"></script>');
       }
       
       await this.storage.updateOptimizationJobStep(
@@ -142,6 +158,38 @@ export class JavaScriptProcessor {
         undefined,
         errorMsg
       );
+    }
+  }
+
+  private isThirdPartyScript(scriptUrl: string): boolean {
+    try {
+      const scriptDomain = new URL(scriptUrl).hostname;
+      const baseDomain = new URL(this.baseUrl).hostname;
+      
+      // Third-party indicators
+      const thirdPartyDomains = [
+        'cdnjs.cloudflare.com',
+        'cdn.jsdelivr.net',
+        'unpkg.com',
+        'ajax.googleapis.com',
+        'maxcdn.bootstrapcdn.com',
+        'stackpath.bootstrapcdn.com',
+        'code.jquery.com',
+        'ajax.aspnetcdn.com',
+        'cdn.datatables.net',
+        'use.fontawesome.com'
+      ];
+      
+      // Check if it's a known CDN
+      if (thirdPartyDomains.some(domain => scriptDomain.includes(domain))) {
+        return true;
+      }
+      
+      // Check if it's a different domain than the base site
+      return scriptDomain !== baseDomain;
+    } catch (error) {
+      // If URL parsing fails, treat as local script
+      return false;
     }
   }
 
