@@ -1,0 +1,21 @@
+1- aparentemente la generación del javascript optimizado sigue sin funcionar correctamente. El ejemplo que comentaba del enlace que no debería abrir de la forma estándar en el ejemplo:
+https://www.homeclub.com/es/apartamentos-lujo/ibiza/
+específicamente:
+<a href="https://www.homeclub.com/luxury-apartments/?v=in-modal" class="btnh btnh-secondary2 hs-open-in-sidebar" data-modal-title="1" data-title="What are our <strong>apartments</strong> like?">What defines our apartments?</a>
+Sigue funcionando de la forma estándar y no de la forma personalizada que se define en los scripts del la referencia.
+Además al hacer scroll en el HTML optimizado hay contenidos que no se muestran, aparentemente porque algún script que controla la aparición de los contenidos según el usuario hace scroll no funciona.
+
+2- Las imágenes optimizadas siguen sin incluirse en el ZIP.
+
+3- Las rutas de las tipografías no se ha actualizado según las instrucciones proporcionadas. Por ejemplo, al intentar optimizar:
+
+La CSS optimizada muestra:
+@font-face{font-family:hc-icons;font-style:normal;font-weight:400;src:url(/assets/fonts/hc-icons.eot?98724928);src:url(/assets/fonts/hc-icons.eot?98724928#iefix) format("embedded-opentype"),url(/assets/fonts/hc-icons.woff2?98724928) format("woff2"),url(/assets/fonts/hc-icons.woff?98724928) format("woff"),url(/assets/fonts/hc-icons.ttf?98724928) format("truetype"),url(/assets/fonts/hc-icons.svg?98724928#hc-icons) format("svg")}
+Cuando indicaba "se deben comprobar las rutas de los fonts, si la opción "Download Fonts" está seleccionada se deben modificar las rutas para que apunten a las fonts correspondientes a los archivos descargados. Si "Download Fonts" no está seleccionado se debe apuntar a las rutas absolutas de las fonts y si se selecciona la opción "Embed Fonts in CSS" no debe haber ruta a las imágenes sino que se deben incrustar en la CSS con base64. "
+Lo que quiero decir es que:
+ - Si "Download Fonts" está seleccionado debería quedar:
+@font-face{font-family:hc-icons;font-style:normal;font-weight:400;src:url(/downloaded-fonts/hc-icons.eot?98724928);src:url(/downloaded-fonts/hc-icons.eot?98724928#iefix) format("embedded-opentype"),url(/downloaded-fonts/hc-icons.woff2?98724928) format("woff2"),url(/downloaded-fonts/hc-icons.woff?98724928) format("woff"),url(/downloaded-fonts/hc-icons.ttf?98724928) format("truetype"),url(/downloaded-fonts/hc-icons.svg?98724928#hc-icons) format("svg")}
+y todos estos archivos se deberían encontrar en la carpeta "downloaded-fonts" que debería descargarse dentro del ZIP.
+ - Si "Download Fonts" no está seleccionado debería quedar:
+@font-face{font-family:hc-icons;font-style:normal;font-weight:400;src:url(https://www.homeclub.com/assets/fonts/hc-icons.eot?98724928);src:url(https://www.homeclub.com/assets/fonts/hc-icons.eot?98724928#iefix) format("embedded-opentype"),url(https://www.homeclub.com/assets/fonts/hc-icons.woff2?98724928) format("woff2"),url(https://www.homeclub.com/assets/fonts/hc-icons.woff?98724928) format("woff"),url(https://www.homeclub.com/assets/fonts/hc-icons.ttf?98724928) format("truetype"),url(https://www.homeclub.com/assets/fonts/hc-icons.svg?98724928#hc-icons) format("svg")}
+y si está seleccionada la opción de incrustar debería implementar el incrustado en base64 de cada uno de los archivos.

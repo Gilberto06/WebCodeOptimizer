@@ -224,7 +224,9 @@ export class WebpageOptimizer {
           const content = this.$(script).html();
           if (content && content.trim()) {
             originalSize += Buffer.byteLength(content, 'utf8') / 1024;
-            scripts.push(`// Inline script\n${content}`);
+            // Clean up HTML entities and whitespace in inline scripts
+            const cleanContent = content.replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&');
+            scripts.push(`// Inline script\n${cleanContent}`);
           }
         }
       }
@@ -394,7 +396,20 @@ export class WebpageOptimizer {
       }
       
       // Concatenate all styles
-      const allCss = styles.join('\n');
+      let allCss = styles.join('\n');
+      
+      // Process fonts based on user options
+      if (this.downloadFonts || this.embedFonts) {
+        allCss = await this.processFonts(allCss);
+      } else {
+        // Convert relative font URLs to absolute URLs
+        allCss = allCss.replace(/url\s*\(\s*['"]?([^'")]+)['"]?\s*\)/g, (match, url) => {
+          if (url.startsWith('/') && !url.startsWith('//')) {
+            return match.replace(url, this.baseUrl + url);
+          }
+          return match;
+        });
+      }
       
       // Minify the combined CSS
       const cleanCss = new CleanCSS({
@@ -842,6 +857,12 @@ export class WebpageOptimizer {
         archive.directory(optImgsDir, 'opt-imgs');
       }
       
+      // Add the downloaded fonts folder if exists
+      const fontsDir = path.join(this.jobDir, 'downloaded-fonts');
+      if (fs.existsSync(fontsDir)) {
+        archive.directory(fontsDir, 'downloaded-fonts');
+      }
+      
       // Finalize the archive and wait for it to close
       await new Promise<void>((resolve, reject) => {
         output.on('close', () => resolve());
@@ -873,6 +894,99 @@ export class WebpageOptimizer {
       );
       throw error;
     }
+  }
+
+  /**
+   * Process fonts based on download and embed options
+   */
+  private async processFonts(css: string): Promise<string> {
+    const fontDir = path.join(this.jobDir, 'downloaded-fonts');
+    
+    if (this.downloadFonts && !this.embedFonts) {
+      // Create fonts directory
+      await fs.promises.mkdir(fontDir, { recursive: true });
+    }
+    
+    // Find all @font-face rules and font URLs
+    const fontUrlRegex = /url\s*\(\s*['"]?([^'")]+\.(eot|woff2|woff|ttf|svg))(\?[^'")]*)?['"]?\s*\)/g;
+    
+    let processedCss = css;
+    const fontPromises: Promise<void>[] = [];
+    
+    let match;
+    while ((match = fontUrlRegex.exec(css)) !== null) {
+      const originalUrl = match[1] + (match[3] || '');
+      const fontExtension = match[2];
+      const fullUrl = this.resolveUrl(originalUrl);
+      
+      if (this.embedFonts) {
+        // Embed fonts as base64
+        fontPromises.push(this.embedFont(fullUrl, originalUrl, fontExtension, processedCss).then(newCss => {
+          processedCss = newCss;
+        }));
+      } else if (this.downloadFonts) {
+        // Download fonts and update paths
+        fontPromises.push(this.downloadFont(fullUrl, originalUrl, fontDir, processedCss).then(newCss => {
+          processedCss = newCss;
+        }));
+      }
+    }
+    
+    await Promise.all(fontPromises);
+    return processedCss;
+  }
+  
+  /**
+   * Download a font file and update CSS path
+   */
+  private async downloadFont(fontUrl: string, originalUrl: string, fontDir: string, css: string): Promise<string> {
+    try {
+      const response = await fetch(fontUrl);
+      if (response.ok) {
+        const fontBuffer = await response.arrayBuffer();
+        const fileName = path.basename(originalUrl.split('?')[0]);
+        const fontPath = path.join(fontDir, fileName);
+        
+        await fs.promises.writeFile(fontPath, Buffer.from(fontBuffer));
+        
+        // Update CSS to use downloaded font path
+        return css.replace(originalUrl, `downloaded-fonts/${fileName}`);
+      }
+    } catch (error) {
+      console.warn(`Failed to download font: ${fontUrl}`, error);
+    }
+    return css;
+  }
+  
+  /**
+   * Embed a font as base64 in CSS
+   */
+  private async embedFont(fontUrl: string, originalUrl: string, extension: string, css: string): Promise<string> {
+    try {
+      const response = await fetch(fontUrl);
+      if (response.ok) {
+        const fontBuffer = await response.arrayBuffer();
+        const base64 = Buffer.from(fontBuffer).toString('base64');
+        
+        // Determine MIME type
+        const mimeTypes: { [key: string]: string } = {
+          'eot': 'application/vnd.ms-fontobject',
+          'woff': 'font/woff',
+          'woff2': 'font/woff2',
+          'ttf': 'font/truetype',
+          'svg': 'image/svg+xml'
+        };
+        
+        const mimeType = mimeTypes[extension] || 'font/truetype';
+        const dataUri = `data:${mimeType};base64,${base64}`;
+        
+        // Replace URL with data URI
+        return css.replace(originalUrl, dataUri);
+      }
+    } catch (error) {
+      console.warn(`Failed to embed font: ${fontUrl}`, error);
+    }
+    return css;
   }
 
   /**
