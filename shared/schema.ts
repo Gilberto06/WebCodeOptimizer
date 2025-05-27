@@ -25,6 +25,7 @@ export const optimizationJobs = pgTable("optimization_jobs", {
   downloadFonts: boolean("download_fonts").default(false),
   embedFonts: boolean("embed_fonts").default(false),
   usePictureSources: boolean("use_picture_sources").default(false),
+  optimizeJavaScript: boolean("optimize_javascript").default(false),
   status: text("status").notNull().default("pending"),
   error: text("error"),
   originalSizes: jsonb("original_sizes").$type<{

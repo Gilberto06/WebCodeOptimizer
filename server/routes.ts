@@ -16,7 +16,8 @@ const optimizeRequestSchema = z.object({
   compressionLevel: z.number().min(1).max(100).default(80),
   downloadFonts: z.boolean().default(false),
   embedFonts: z.boolean().default(false),
-  usePictureSources: z.boolean().default(false)
+  usePictureSources: z.boolean().default(false),
+  optimizeJavaScript: z.boolean().default(false)
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
