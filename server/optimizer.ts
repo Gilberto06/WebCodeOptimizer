@@ -28,6 +28,8 @@ export class WebpageOptimizer {
   private url: string;
   private optimizeImages: boolean;
   private compressionLevel: number;
+  private downloadFonts: boolean;
+  private embedFonts: boolean;
   private storage: IStorage;
   private jobDir: string;
   private htmlContent: string = '';
@@ -35,11 +37,13 @@ export class WebpageOptimizer {
   private baseUrl: string = '';
   private baseDir: string = '';
 
-  constructor(jobId: number, url: string, optimizeImages: boolean, compressionLevel: number, storage: IStorage) {
+  constructor(jobId: number, url: string, optimizeImages: boolean, compressionLevel: number, downloadFonts: boolean, embedFonts: boolean, storage: IStorage) {
     this.jobId = jobId;
     this.url = url;
     this.optimizeImages = optimizeImages;
     this.compressionLevel = compressionLevel;
+    this.downloadFonts = downloadFonts;
+    this.embedFonts = embedFonts;
     this.storage = storage;
     
     // Create unique directory for this job
