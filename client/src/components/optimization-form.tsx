@@ -9,7 +9,7 @@ import { Separator } from '@/components/ui/separator';
 import { RotateCw, Link } from 'lucide-react';
 
 interface OptimizationFormProps {
-  onSubmit: (url: string, optimizeImages: boolean, compressionLevel: number, downloadFonts: boolean, embedFonts: boolean) => void;
+  onSubmit: (url: string, optimizeImages: boolean, compressionLevel: number, downloadFonts: boolean, embedFonts: boolean, usePictureSources: boolean) => void;
   isOptimizing: boolean;
 }
 
@@ -19,10 +19,11 @@ export default function OptimizationForm({ onSubmit, isOptimizing }: Optimizatio
   const [compressionLevel, setCompressionLevel] = useState(80);
   const [downloadFonts, setDownloadFonts] = useState(false);
   const [embedFonts, setEmbedFonts] = useState(false);
+  const [usePictureSources, setUsePictureSources] = useState(false);
 
   const handleSubmit = () => {
     if (url) {
-      onSubmit(url, optimizeImages, compressionLevel, downloadFonts, embedFonts);
+      onSubmit(url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources);
     }
   };
 
@@ -114,6 +115,25 @@ export default function OptimizationForm({ onSubmit, isOptimizing }: Optimizatio
                 </div>
               </div>
             )}
+          </div>
+
+          {optimizeImages && (
+            <div className="transition-all duration-200 ease-in-out">
+              <div className="flex items-center space-x-2">
+                <Checkbox 
+                  id="usePictureSources" 
+                  checked={usePictureSources}
+                  onCheckedChange={(checked) => setUsePictureSources(checked === true)}
+                />
+                <Label htmlFor="usePictureSources" className="text-sm text-gray-700">
+                  Use picture sources
+                </Label>
+              </div>
+              <p className="mt-1 text-xs text-gray-500 ml-6">Replace img tags with picture elements for WebP support</p>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-y-4 sm:grid-cols-2 sm:gap-x-6">
           </div>
 
           <div className="grid grid-cols-1 gap-y-4 sm:grid-cols-2 sm:gap-x-6">

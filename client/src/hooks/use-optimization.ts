@@ -24,7 +24,7 @@ export function useOptimization({ jobId, setJobId }: UseOptimizationProps) {
   });
 
   // Start the optimization process
-  const startOptimization = async (url: string, optimizeImages: boolean, compressionLevel: number, downloadFonts: boolean, embedFonts: boolean) => {
+  const startOptimization = async (url: string, optimizeImages: boolean, compressionLevel: number, downloadFonts: boolean, embedFonts: boolean, usePictureSources: boolean) => {
     try {
       setIsOptimizing(true);
       setOptimizationComplete(false);
@@ -45,7 +45,8 @@ export function useOptimization({ jobId, setJobId }: UseOptimizationProps) {
         optimizeImages,
         compressionLevel,
         downloadFonts,
-        embedFonts
+        embedFonts,
+        usePictureSources
       });
       
       const data = await response.json();
