@@ -908,38 +908,58 @@ export class WebpageOptimizer {
     }
     
     // Find all @font-face rules and font URLs
-    const fontUrlRegex = /url\s*\(\s*['"]?([^'")]+\.(eot|woff2|woff|ttf|svg))(\?[^'")]*)?['"]?\s*\)/g;
+    const fontUrlRegex = /url\s*\(\s*(['"]?)([^'")]+\.(eot|woff2|woff|ttf|svg))(\?[^'")]*)?(['"]?)\s*\)/g;
     
     let processedCss = css;
-    const fontPromises: Promise<void>[] = [];
+    const fontMappings = new Map<string, string>();
     
+    // First pass: collect all font URLs
     let match;
+    const matches = [];
     while ((match = fontUrlRegex.exec(css)) !== null) {
-      const originalUrl = match[1] + (match[3] || '');
-      const fontExtension = match[2];
-      const fullUrl = this.resolveUrl(originalUrl);
+      matches.push({
+        fullMatch: match[0],
+        quote1: match[1],
+        originalUrl: match[2] + (match[4] || ''),
+        fontExtension: match[3],
+        query: match[4] || '',
+        quote2: match[5]
+      });
+    }
+    
+    // Process each font
+    for (const matchInfo of matches) {
+      const fullUrl = this.resolveUrl(matchInfo.originalUrl);
       
       if (this.embedFonts) {
         // Embed fonts as base64
-        fontPromises.push(this.embedFont(fullUrl, originalUrl, fontExtension, processedCss).then(newCss => {
-          processedCss = newCss;
-        }));
+        const newCss = await this.embedFont(fullUrl, matchInfo.originalUrl, matchInfo.fontExtension, processedCss);
+        processedCss = newCss;
       } else if (this.downloadFonts) {
         // Download fonts and update paths
-        fontPromises.push(this.downloadFont(fullUrl, originalUrl, fontDir, processedCss).then(newCss => {
-          processedCss = newCss;
-        }));
+        const newCss = await this.downloadFont(fullUrl, matchInfo.originalUrl, fontDir);
+        if (newCss !== matchInfo.originalUrl) {
+          fontMappings.set(matchInfo.originalUrl, newCss);
+        }
       }
     }
     
-    await Promise.all(fontPromises);
+    // Apply all font path updates
+    if (this.downloadFonts && !this.embedFonts) {
+      fontMappings.forEach((newPath, originalUrl) => {
+        const escapedOriginal = originalUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const regex = new RegExp(escapedOriginal, 'g');
+        processedCss = processedCss.replace(regex, newPath);
+      });
+    }
+    
     return processedCss;
   }
   
   /**
    * Download a font file and update CSS path
    */
-  private async downloadFont(fontUrl: string, originalUrl: string, fontDir: string, css: string): Promise<string> {
+  private async downloadFont(fontUrl: string, originalUrl: string, fontDir: string): Promise<string> {
     try {
       const response = await fetch(fontUrl);
       if (response.ok) {
@@ -949,13 +969,14 @@ export class WebpageOptimizer {
         
         await fs.promises.writeFile(fontPath, Buffer.from(fontBuffer));
         
-        // Update CSS to use downloaded font path
-        return css.replace(originalUrl, `downloaded-fonts/${fileName}`);
+        // Return the new path with query parameters preserved
+        const queryPart = originalUrl.includes('?') ? originalUrl.substring(originalUrl.indexOf('?')) : '';
+        return `downloaded-fonts/${fileName}${queryPart}`;
       }
     } catch (error) {
       console.warn(`Failed to download font: ${fontUrl}`, error);
     }
-    return css;
+    return originalUrl;
   }
   
   /**
