@@ -109,36 +109,17 @@ export class WebpageOptimizer {
   }
 
   /**
-   * Process JavaScript minimally - just update URLs, don't optimize
+   * Process JavaScript minimally - keep scripts intact, don't optimize at all
    */
   private async processJavaScriptMinimal(): Promise<void> {
     try {
       await this.storage.updateOptimizationJobStep(this.jobId, 'js', 'processing');
       
-      const scriptTags = this.$('script[src]').toArray();
-      let processedCount = 0;
+      const scriptTags = this.$('script').toArray();
       
-      // Only update script URLs that point to the same domain
-      for (const script of scriptTags) {
-        const src = this.$(script).attr('src');
-        if (src) {
-          try {
-            const scriptUrl = this.resolveUrl(src);
-            const scriptDomain = new URL(scriptUrl).hostname;
-            const baseDomain = new URL(this.baseUrl).hostname;
-            
-            // Only update URLs from the same domain to relative paths
-            if (scriptDomain === baseDomain) {
-              const relativePath = new URL(scriptUrl).pathname;
-              this.$(script).attr('src', relativePath.startsWith('/') ? relativePath.substring(1) : relativePath);
-              processedCount++;
-            }
-          } catch (error) {
-            // Skip invalid URLs
-            continue;
-          }
-        }
-      }
+      // Don't modify any scripts - leave them exactly as they are
+      // This preserves all functionality including dropdowns, modals, transitions
+      console.log(`Skipping JavaScript optimization - keeping ${scriptTags.length} scripts intact`);
       
       await this.storage.updateOptimizationJobStep(
         this.jobId,
@@ -159,7 +140,7 @@ export class WebpageOptimizer {
         'js',
         'error',
         undefined,
-        'Error updating JavaScript URLs'
+        'Error processing JavaScript'
       );
     }
   }
@@ -584,8 +565,13 @@ export class WebpageOptimizer {
       // Original HTML size
       const originalSize = Buffer.byteLength(this.htmlContent, 'utf8') / 1024;
       
-      // Remove all script tags
-      this.$('script').remove();
+      // Only remove and replace scripts if JavaScript optimization is enabled
+      if (this.optimizeJavaScript) {
+        // Remove all script tags
+        this.$('script').remove();
+        // Add the minified JS before the closing body tag
+        this.$('body').append('<script src="scripts-min.js"></script>');
+      }
       
       // Remove all style tags and stylesheet links
       this.$('style').remove();
@@ -599,9 +585,6 @@ export class WebpageOptimizer {
       
       // Add the minified CSS to the head
       this.$('head').append('<link rel="stylesheet" href="styles-min.css">');
-      
-      // Add the minified JS before the closing body tag
-      this.$('body').append('<script src="scripts-min.js"></script>');
       
       // Get the optimized HTML
       let optimizedHtml = this.$.html();
