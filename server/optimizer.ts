@@ -76,7 +76,9 @@ export class WebpageOptimizer {
       }
       
       // 3. Process JavaScript conditionally
+      console.log(`JavaScript optimization enabled: ${this.optimizeJavaScript}`);
       if (this.optimizeJavaScript) {
+        console.log('Processing JavaScript with optimization');
         const jsProcessor = new JavaScriptProcessor(
           this.jobId, 
           this.storage, 
@@ -86,7 +88,7 @@ export class WebpageOptimizer {
         );
         await jsProcessor.processJavaScript();
       } else {
-        // Skip JavaScript optimization - just update absolute URLs to relative
+        console.log('Skipping JavaScript optimization - keeping scripts intact');
         await this.processJavaScriptMinimal();
       }
       
