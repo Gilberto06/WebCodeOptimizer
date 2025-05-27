@@ -573,31 +573,8 @@ export class WebpageOptimizer {
         this.$('script').remove();
         // Add the minified JS before the closing body tag
         this.$('body').append('<script src="scripts-min.js"></script>');
-      } else {
-        // When JavaScript optimization is disabled, convert relative URLs to absolute URLs
-        console.log(`Processing scripts for URL conversion, base URL: ${this.baseUrl}`);
-        const scriptElements = this.$('script[src]');
-        console.log(`Found ${scriptElements.length} script elements to process`);
-        
-        scriptElements.each((_, element) => {
-          const src = this.$(element).attr('src');
-          console.log(`Processing script with src: ${src}`);
-          
-          if (src && !src.startsWith('http') && !src.startsWith('//')) {
-            try {
-              const baseUrl = new URL(this.baseUrl);
-              const absoluteUrl = new URL(src, baseUrl).href;
-              this.$(element).attr('src', absoluteUrl);
-              console.log(`✓ Updated script src from ${src} to ${absoluteUrl}`);
-            } catch (error) {
-              // Skip invalid URLs
-              console.warn(`Failed to convert script URL: ${src}`, error);
-            }
-          } else {
-            console.log(`Skipping script ${src} (already absolute or protocol-relative)`);
-          }
-        });
       }
+      // Note: URL conversion is handled in processJavaScriptMinimal() when optimization is disabled
       
       // Remove all style tags and stylesheet links
       this.$('style').remove();

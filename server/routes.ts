@@ -79,15 +79,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         jobId: job.id,
         status: job.status,
         steps: {
-          js: {
-            status: getStepStatus(job, 'js')
-          },
+          ...(job.optimizeJavaScript ? {
+            js: {
+              status: getStepStatus(job, 'js')
+            }
+          } : {}),
           css: {
             status: getStepStatus(job, 'css')
           },
           html: {
             status: getStepStatus(job, 'html')
           },
+          ...(job.optimizeImages ? {
+            images: {
+              status: getStepStatus(job, 'images')
+            }
+          } : {}),
           package: {
             status: getStepStatus(job, 'package')
           }
