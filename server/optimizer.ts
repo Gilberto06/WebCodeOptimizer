@@ -399,17 +399,7 @@ export class WebpageOptimizer {
       let allCss = styles.join('\n');
       
       // Process fonts based on user options
-      if (this.downloadFonts || this.embedFonts) {
-        allCss = await this.processFonts(allCss);
-      } else {
-        // Convert relative font URLs to absolute URLs
-        allCss = allCss.replace(/url\s*\(\s*['"]?([^'")]+)['"]?\s*\)/g, (match, url) => {
-          if (url.startsWith('/') && !url.startsWith('//')) {
-            return match.replace(url, this.baseUrl + url);
-          }
-          return match;
-        });
-      }
+      allCss = await this.processFonts(allCss);
       
       // Minify the combined CSS
       const cleanCss = new CleanCSS({
@@ -900,56 +890,66 @@ export class WebpageOptimizer {
    * Process fonts based on download and embed options
    */
   private async processFonts(css: string): Promise<string> {
-    const fontDir = path.join(this.jobDir, 'downloaded-fonts');
-    
-    if (this.downloadFonts && !this.embedFonts) {
-      // Create fonts directory
-      await fs.promises.mkdir(fontDir, { recursive: true });
-    }
-    
-    // Find all @font-face rules and font URLs
+    // Find all font URLs in CSS
     const fontUrlRegex = /url\s*\(\s*(['"]?)([^'")]+\.(eot|woff2|woff|ttf|svg))(\?[^'")]*)?(['"]?)\s*\)/g;
     
     let processedCss = css;
-    const fontMappings = new Map<string, string>();
     
-    // First pass: collect all font URLs
-    let match;
-    const matches = [];
-    while ((match = fontUrlRegex.exec(css)) !== null) {
-      matches.push({
-        fullMatch: match[0],
-        quote1: match[1],
-        originalUrl: match[2] + (match[4] || ''),
-        fontExtension: match[3],
-        query: match[4] || '',
-        quote2: match[5]
-      });
-    }
-    
-    // Process each font
-    for (const matchInfo of matches) {
-      const fullUrl = this.resolveUrl(matchInfo.originalUrl);
+    if (this.embedFonts) {
+      // Option 1: Embed fonts as base64 in CSS
+      const matches = [];
+      let match;
+      while ((match = fontUrlRegex.exec(css)) !== null) {
+        matches.push({
+          originalUrl: match[2] + (match[4] || ''),
+          fontExtension: match[3]
+        });
+      }
       
-      if (this.embedFonts) {
-        // Embed fonts as base64
-        const newCss = await this.embedFont(fullUrl, matchInfo.originalUrl, matchInfo.fontExtension, processedCss);
-        processedCss = newCss;
-      } else if (this.downloadFonts) {
-        // Download fonts and update paths
-        const newCss = await this.downloadFont(fullUrl, matchInfo.originalUrl, fontDir);
-        if (newCss !== matchInfo.originalUrl) {
-          fontMappings.set(matchInfo.originalUrl, newCss);
+      for (const matchInfo of matches) {
+        const fullUrl = this.resolveUrl(matchInfo.originalUrl);
+        processedCss = await this.embedFont(fullUrl, matchInfo.originalUrl, matchInfo.fontExtension, processedCss);
+      }
+      
+    } else if (this.downloadFonts) {
+      // Option 2: Download fonts and use relative paths to downloaded-fonts folder
+      const fontDir = path.join(this.jobDir, 'downloaded-fonts');
+      await fs.promises.mkdir(fontDir, { recursive: true });
+      
+      const fontMappings = new Map<string, string>();
+      const matches = [];
+      let match;
+      while ((match = fontUrlRegex.exec(css)) !== null) {
+        matches.push({
+          originalUrl: match[2] + (match[4] || '')
+        });
+      }
+      
+      for (const matchInfo of matches) {
+        const fullUrl = this.resolveUrl(matchInfo.originalUrl);
+        const newPath = await this.downloadFont(fullUrl, matchInfo.originalUrl, fontDir);
+        if (newPath !== matchInfo.originalUrl) {
+          fontMappings.set(matchInfo.originalUrl, newPath);
         }
       }
-    }
-    
-    // Apply all font path updates
-    if (this.downloadFonts && !this.embedFonts) {
+      
+      // Apply all font path updates
       fontMappings.forEach((newPath, originalUrl) => {
         const escapedOriginal = originalUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const regex = new RegExp(escapedOriginal, 'g');
         processedCss = processedCss.replace(regex, newPath);
+      });
+      
+    } else {
+      // Option 3: Convert relative font URLs to absolute URLs (no downloading)
+      processedCss = processedCss.replace(fontUrlRegex, (match, quote1, url, ext, query, quote2) => {
+        const fullUrl = url + (query || '');
+        if (fullUrl.startsWith('/') && !fullUrl.startsWith('//')) {
+          // Convert relative URL to absolute URL
+          const absoluteUrl = this.baseUrl + fullUrl;
+          return match.replace(fullUrl, absoluteUrl);
+        }
+        return match;
       });
     }
     
