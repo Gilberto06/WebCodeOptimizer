@@ -9,7 +9,7 @@ import { Separator } from '@/components/ui/separator';
 import { RotateCw, Link } from 'lucide-react';
 
 interface OptimizationFormProps {
-  onSubmit: (url: string, optimizeImages: boolean, compressionLevel: number, downloadFonts: boolean, embedFonts: boolean, usePictureSources: boolean, optimizeJavaScript: boolean) => void;
+  onSubmit: (url: string, optimizeImages: boolean, compressionLevel: number, downloadFonts: boolean, embedFonts: boolean, usePictureSources: boolean, optimizeJavaScript: boolean, optimizeLocalCssOnly: boolean) => void;
   isOptimizing: boolean;
 }
 
@@ -21,10 +21,11 @@ export default function OptimizationForm({ onSubmit, isOptimizing }: Optimizatio
   const [embedFonts, setEmbedFonts] = useState(false);
   const [usePictureSources, setUsePictureSources] = useState(false);
   const [optimizeJavaScript, setOptimizeJavaScript] = useState(false);
+  const [optimizeLocalCssOnly, setOptimizeLocalCssOnly] = useState(false);
 
   const handleSubmit = () => {
     if (url) {
-      onSubmit(url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources, optimizeJavaScript);
+      onSubmit(url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources, optimizeJavaScript, optimizeLocalCssOnly);
     }
   };
 
