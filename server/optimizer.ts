@@ -574,24 +574,18 @@ export class WebpageOptimizer {
         // Add the minified JS before the closing body tag
         this.$('body').append('<script src="scripts-min.js"></script>');
       } else {
-        // When JavaScript optimization is disabled, convert absolute URLs to relative paths
+        // When JavaScript optimization is disabled, convert relative URLs to absolute URLs
         this.$('script[src]').each((_, element) => {
           const src = this.$(element).attr('src');
-          if (src && src.startsWith('http')) {
+          if (src && !src.startsWith('http') && !src.startsWith('//')) {
             try {
-              const url = new URL(src);
               const baseUrl = new URL(this.baseUrl);
-              // Only update URLs from the same domain
-              if (url.hostname === baseUrl.hostname) {
-                let relativePath = url.pathname;
-                // Remove leading slash for relative path
-                if (relativePath.startsWith('/')) {
-                  relativePath = relativePath.substring(1);
-                }
-                this.$(element).attr('src', relativePath);
-              }
+              const absoluteUrl = new URL(src, baseUrl).href;
+              this.$(element).attr('src', absoluteUrl);
+              console.log(`Updated script src from ${src} to ${absoluteUrl}`);
             } catch (error) {
               // Skip invalid URLs
+              console.warn(`Failed to convert script URL: ${src}`);
             }
           }
         });

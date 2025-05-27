@@ -30,9 +30,9 @@ export function useOptimization({ jobId, setJobId }: UseOptimizationProps) {
       setOptimizationComplete(false);
       setResults(null);
       
-      // Reset steps
+      // Reset steps - only include JavaScript step if optimization is enabled
       setSteps({
-        js: { status: 'pending' },
+        ...(optimizeJavaScript ? { js: { status: 'pending' } } : {}),
         css: { status: 'pending' },
         html: { status: 'pending' },
         ...(optimizeImages ? { images: { status: 'pending' } } : {}),
