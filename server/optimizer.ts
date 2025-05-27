@@ -403,6 +403,9 @@ export class WebpageOptimizer {
       // Process fonts based on user options
       allCss = await this.processFonts(allCss);
       
+      // Process image URLs in CSS
+      allCss = this.processImagesInCss(allCss);
+      
       // Minify the combined CSS
       const cleanCss = new CleanCSS({
         level: 2,  // Advanced optimizations
@@ -625,14 +628,24 @@ export class WebpageOptimizer {
           }
           sourceImgs.add(imgUrl);
           
-          // Generate a unique filename
-          const filename = path.basename(imgUrl);
+          // Extract path structure to maintain directory organization
+          const urlObj = new URL(imgUrl);
+          const urlPath = urlObj.pathname;
+          const filename = path.basename(urlPath);
+          const dirname = path.dirname(urlPath);
+          
+          // Preserve the directory structure in opt-imgs
+          const relativePath = dirname.startsWith('/') ? dirname.substring(1) : dirname;
+          const targetDir = path.join(optImgsDir, relativePath);
+          
+          // Ensure target directory exists
+          await fs.promises.mkdir(targetDir, { recursive: true });
+          
+          // Use original filename to maintain consistency
           const ext = path.extname(filename).toLowerCase();
           const basename = path.basename(filename, ext);
-          const uniqueName = `${basename}-${crypto.randomBytes(4).toString('hex')}${ext}`;
-          
-          // Create a WebP version filename
-          const webpName = `${basename}-${crypto.randomBytes(4).toString('hex')}.webp`;
+          const originalName = filename;
+          const webpName = `${basename}.webp`;
           
           // Download and process the actual image
           try {
@@ -646,9 +659,9 @@ export class WebpageOptimizer {
               const optimizedImageSize = Math.floor(originalImageSize * (this.compressionLevel / 100));
               optimizedSize += optimizedImageSize;
               
-              // Save the actual image files
-              const originalImagePath = path.join(optImgsDir, uniqueName);
-              const webpImagePath = path.join(optImgsDir, webpName);
+              // Save the actual image files maintaining directory structure
+              const originalImagePath = path.join(targetDir, originalName);
+              const webpImagePath = path.join(targetDir, webpName);
               
               await fs.promises.writeFile(originalImagePath, Buffer.from(imageBuffer));
               await fs.promises.writeFile(webpImagePath, Buffer.from(imageBuffer)); // In real implementation, convert to WebP
@@ -661,10 +674,13 @@ export class WebpageOptimizer {
             continue;
           }
           
-          // Track the processed image
+          // Track the processed image with correct path structure
+          const relativeImagePath = relativePath ? `${relativePath}/${originalName}` : originalName;
+          const relativeWebpPath = relativePath ? `${relativePath}/${webpName}` : webpName;
+          
           processedImages.set(imgUrl, {
-            optimizedPath: `opt-imgs/${uniqueName}`,
-            webpPath: `opt-imgs/${webpName}`
+            optimizedPath: `opt-imgs/${relativeImagePath}`,
+            webpPath: `opt-imgs/${relativeWebpPath}`
           });
         } catch (error) {
           console.warn(`Warning: Error processing image ${imgUrl}:`, error);
@@ -740,14 +756,17 @@ export class WebpageOptimizer {
             if (url && !url.startsWith('data:')) {
               const resolvedUrl = this.resolveUrl(url);
               const processedImg = processedImages.get(resolvedUrl);
-              if (processedImg) {
-                // Use WebP version if the source is in a picture element and doesn't already specify a type
-                if (sourceEl.parent().is('picture') && !sourceEl.attr('type')) {
+              if (processedImg && this.optimizeImages) {
+                // Always use optimized path for source elements, maintaining type
+                const currentType = sourceEl.attr('type');
+                if (currentType === 'image/webp' || url.includes('.webp')) {
                   parts[0] = processedImg.webpPath;
-                  sourceEl.attr('type', 'image/webp');
                 } else {
                   parts[0] = processedImg.optimizedPath;
                 }
+              } else if (!this.optimizeImages) {
+                // When not optimizing, ensure absolute URLs
+                parts[0] = resolvedUrl;
               }
             }
             return parts.join(' ');
@@ -890,6 +909,46 @@ export class WebpageOptimizer {
       );
       throw error;
     }
+  }
+
+  /**
+   * Process image URLs in CSS
+   */
+  private processImagesInCss(css: string): string {
+    if (!this.optimizeImages) {
+      // Convert relative image URLs to absolute URLs when not optimizing
+      return css.replace(/url\s*\(\s*(['"]?)([^'")]+\.(jpg|jpeg|png|gif|bmp|svg|webp))(\?[^'")]*)?(['"]?)\s*\)/gi, (match, quote1, url, ext, query, quote2) => {
+        const fullUrl = url + (query || '');
+        if (fullUrl.startsWith('/') && !fullUrl.startsWith('//')) {
+          const absoluteUrl = this.baseUrl + fullUrl;
+          return match.replace(fullUrl, absoluteUrl);
+        }
+        return match;
+      });
+    }
+    
+    // When optimizing images, update paths to opt-imgs
+    return css.replace(/url\s*\(\s*(['"]?)([^'")]+\.(jpg|jpeg|png|gif|bmp|svg|webp))(\?[^'")]*)?(['"]?)\s*\)/gi, (match, quote1, url, ext, query, quote2) => {
+      const fullUrl = url + (query || '');
+      const resolvedUrl = this.resolveUrl(fullUrl);
+      
+      // Extract path structure to maintain directory organization
+      try {
+        const urlObj = new URL(resolvedUrl);
+        const urlPath = urlObj.pathname;
+        const filename = path.basename(urlPath);
+        const dirname = path.dirname(urlPath);
+        
+        // Preserve the directory structure in opt-imgs
+        const relativePath = dirname.startsWith('/') ? dirname.substring(1) : dirname;
+        const newPath = relativePath ? `opt-imgs/${relativePath}/${filename}` : `opt-imgs/${filename}`;
+        
+        return match.replace(fullUrl, newPath);
+      } catch (error) {
+        // If URL parsing fails, return original
+        return match;
+      }
+    });
   }
 
   /**
