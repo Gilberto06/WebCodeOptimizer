@@ -48,6 +48,7 @@ export class WebpageOptimizer {
     this.downloadFonts = downloadFonts;
     this.embedFonts = embedFonts;
     this.usePictureSources = usePictureSources;
+    this.optimizeJavaScript = optimizeJavaScript;
     this.storage = storage;
     
     // Create unique directory for this job
@@ -74,15 +75,20 @@ export class WebpageOptimizer {
         await this.processImages();
       }
       
-      // 3. Process JavaScript with new approach that preserves functionality
-      const jsProcessor = new JavaScriptProcessor(
-        this.jobId, 
-        this.storage, 
-        this.jobDir, 
-        this.$, 
-        this.baseUrl
-      );
-      await jsProcessor.processJavaScript();
+      // 3. Process JavaScript conditionally
+      if (this.optimizeJavaScript) {
+        const jsProcessor = new JavaScriptProcessor(
+          this.jobId, 
+          this.storage, 
+          this.jobDir, 
+          this.$, 
+          this.baseUrl
+        );
+        await jsProcessor.processJavaScript();
+      } else {
+        // Skip JavaScript optimization - just update absolute URLs to relative
+        await this.processJavaScriptMinimal();
+      }
       
       // 4. Process CSS
       await this.processCSS();
@@ -99,6 +105,62 @@ export class WebpageOptimizer {
       await this.storage.updateOptimizationJobStatus(this.jobId, 'failed');
       console.error(`Optimization failed for job ${this.jobId}:`, error);
       return '';
+    }
+  }
+
+  /**
+   * Process JavaScript minimally - just update URLs, don't optimize
+   */
+  private async processJavaScriptMinimal(): Promise<void> {
+    try {
+      await this.storage.updateOptimizationJobStep(this.jobId, 'js', 'processing');
+      
+      const scriptTags = this.$('script[src]').toArray();
+      let processedCount = 0;
+      
+      // Only update script URLs that point to the same domain
+      for (const script of scriptTags) {
+        const src = this.$(script).attr('src');
+        if (src) {
+          try {
+            const scriptUrl = this.resolveUrl(src);
+            const scriptDomain = new URL(scriptUrl).hostname;
+            const baseDomain = new URL(this.baseUrl).hostname;
+            
+            // Only update URLs from the same domain to relative paths
+            if (scriptDomain === baseDomain) {
+              const relativePath = new URL(scriptUrl).pathname;
+              this.$(script).attr('src', relativePath.startsWith('/') ? relativePath.substring(1) : relativePath);
+              processedCount++;
+            }
+          } catch (error) {
+            // Skip invalid URLs
+            continue;
+          }
+        }
+      }
+      
+      await this.storage.updateOptimizationJobStep(
+        this.jobId,
+        'js',
+        'completed',
+        {
+          count: scriptTags.length,
+          original: 0,
+          minified: 0,
+          minificationSkipped: true
+        }
+      );
+    } catch (error) {
+      console.error('Error processing JavaScript minimally:', error);
+      
+      await this.storage.updateOptimizationJobStep(
+        this.jobId,
+        'js',
+        'error',
+        undefined,
+        'Error updating JavaScript URLs'
+      );
     }
   }
 
