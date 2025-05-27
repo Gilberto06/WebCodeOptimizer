@@ -962,6 +962,46 @@ export class WebpageOptimizer {
   }
 
   /**
+   * Process image URLs in JavaScript
+   */
+  private processImagesInJs(js: string): string {
+    if (!this.optimizeImages) {
+      // Convert relative image URLs to absolute URLs when not optimizing
+      return js.replace(/(["'])([^"']+\.(jpg|jpeg|png|gif|bmp|svg|webp))(\?[^"']*)?(\1)/gi, (match, quote1, url, ext, query, quote2) => {
+        const fullUrl = url + (query || '');
+        if (fullUrl.startsWith('/') && !fullUrl.startsWith('//')) {
+          const absoluteUrl = this.baseUrl + fullUrl;
+          return match.replace(fullUrl, absoluteUrl);
+        }
+        return match;
+      });
+    }
+    
+    // When optimizing images, update paths to opt-imgs
+    return js.replace(/(["'])([^"']+\.(jpg|jpeg|png|gif|bmp|svg|webp))(\?[^"']*)?(\1)/gi, (match, quote1, url, ext, query, quote2) => {
+      const fullUrl = url + (query || '');
+      const resolvedUrl = this.resolveUrl(fullUrl);
+      
+      // Extract path structure to maintain directory organization
+      try {
+        const urlObj = new URL(resolvedUrl);
+        const urlPath = urlObj.pathname;
+        const filename = path.basename(urlPath);
+        const dirname = path.dirname(urlPath);
+        
+        // Preserve the directory structure in opt-imgs
+        const relativePath = dirname.startsWith('/') ? dirname.substring(1) : dirname;
+        const newPath = relativePath ? `/opt-imgs/${relativePath}/${filename}` : `/opt-imgs/${filename}`;
+        
+        return match.replace(fullUrl, newPath);
+      } catch (error) {
+        // If URL parsing fails, return original
+        return match;
+      }
+    });
+  }
+
+  /**
    * Process fonts based on download and embed options
    */
   private async processFonts(css: string): Promise<string> {
