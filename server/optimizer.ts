@@ -276,6 +276,11 @@ export class WebpageOptimizer {
         minifiedJs = allJs;
       }
       
+      // Process image URLs in JavaScript if optimizing images
+      if (this.optimizeImages) {
+        minifiedJs = this.processImagesInJs(minifiedJs);
+      }
+      
       // Write the JavaScript to file (minified or original if minification failed)
       const minifiedSize = Buffer.byteLength(minifiedJs, 'utf8') / 1024;
       
@@ -703,19 +708,19 @@ export class WebpageOptimizer {
             if (this.usePictureSources) {
               // Replace with picture element when usePictureSources is enabled
               if (imgEl.parent().is('picture')) {
-                imgEl.attr('src', processedImg.optimizedPath);
+                imgEl.attr('src', `/opt-imgs/${processedImg.optimizedPath}`);
               } else {
                 const attributes = this.getAttributesString(img);
                 imgEl.replaceWith(`
                   <picture>
-                    <source srcset="${processedImg.webpPath}" type="image/webp">
-                    <img src="${processedImg.optimizedPath}" alt="${imgEl.attr('alt') || ''}" ${attributes}>
+                    <source srcset="/opt-imgs/${processedImg.webpPath}" type="image/webp">
+                    <img src="/opt-imgs/${processedImg.optimizedPath}" alt="${imgEl.attr('alt') || ''}" ${attributes}>
                   </picture>
                 `);
               }
             } else {
               // Keep original img tag but update path to optimized image
-              imgEl.attr('src', processedImg.optimizedPath);
+              imgEl.attr('src', `/opt-imgs/${processedImg.optimizedPath}`);
             }
           } else if (!this.optimizeImages) {
             // When not optimizing images, ensure absolute URLs
@@ -733,8 +738,10 @@ export class WebpageOptimizer {
             if (url && !url.startsWith('data:')) {
               const resolvedUrl = this.resolveUrl(url);
               const processedImg = processedImages.get(resolvedUrl);
-              if (processedImg) {
-                parts[0] = processedImg.optimizedPath;
+              if (processedImg && this.optimizeImages) {
+                parts[0] = `/opt-imgs/${processedImg.optimizedPath}`;
+              } else if (!this.optimizeImages) {
+                parts[0] = resolvedUrl;
               }
             }
             return parts.join(' ');
@@ -760,9 +767,9 @@ export class WebpageOptimizer {
                 // Always use optimized path for source elements, maintaining type
                 const currentType = sourceEl.attr('type');
                 if (currentType === 'image/webp' || url.includes('.webp')) {
-                  parts[0] = processedImg.webpPath;
+                  parts[0] = `/opt-imgs/${processedImg.webpPath}`;
                 } else {
-                  parts[0] = processedImg.optimizedPath;
+                  parts[0] = `/opt-imgs/${processedImg.optimizedPath}`;
                 }
               } else if (!this.optimizeImages) {
                 // When not optimizing, ensure absolute URLs
@@ -932,7 +939,10 @@ export class WebpageOptimizer {
       const fullUrl = url + (query || '');
       const resolvedUrl = this.resolveUrl(fullUrl);
       
-      // Extract path structure to maintain directory organization
+      // Check if this image was processed
+      const processedImages = new Map();
+      // We need to access the processedImages from the processImages method
+      // For now, let's extract path structure to maintain directory organization
       try {
         const urlObj = new URL(resolvedUrl);
         const urlPath = urlObj.pathname;
@@ -941,7 +951,7 @@ export class WebpageOptimizer {
         
         // Preserve the directory structure in opt-imgs
         const relativePath = dirname.startsWith('/') ? dirname.substring(1) : dirname;
-        const newPath = relativePath ? `opt-imgs/${relativePath}/${filename}` : `opt-imgs/${filename}`;
+        const newPath = relativePath ? `/opt-imgs/${relativePath}/${filename}` : `/opt-imgs/${filename}`;
         
         return match.replace(fullUrl, newPath);
       } catch (error) {
