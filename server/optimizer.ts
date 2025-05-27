@@ -494,31 +494,7 @@ export class WebpageOptimizer {
       this.$('link[rel="preload"][as="style"]').remove();
       this.$('link[rel="preload"][as="script"]').remove();
       
-      // Clean up relative image URLs to absolute with protocol
-      if (!this.optimizeImages) {
-        this.$('img').each((_, el) => {
-          const img = this.$(el);
-          const src = img.attr('src');
-          if (src && src.startsWith('//')) {
-            img.attr('src', `https:${src}`);
-          }
-          
-          const srcset = img.attr('srcset');
-          if (srcset) {
-            const absoluteSrcset = srcset.split(',')
-              .map(src => {
-                const parts = src.trim().split(' ');
-                if (parts[0].startsWith('//')) {
-                  parts[0] = `https:${parts[0]}`;
-                }
-                return parts.join(' ');
-              })
-              .join(', ');
-            
-            img.attr('srcset', absoluteSrcset);
-          }
-        });
-      }
+      // Note: Image processing and URL updates are handled in processImages() method
       
       // Add the minified CSS to the head
       this.$('head').append('<link rel="stylesheet" href="styles-min.css">');
