@@ -249,31 +249,60 @@ export class WebpageOptimizer {
         return;
       }
       
-      // Concatenate all scripts
-      const allJs = scripts.join('\n\n');
+      // Concatenate all scripts with proper separation and comments
+      const allJs = scripts.map((script, index) => {
+        return `\n/* === Script ${index + 1} === */\n${script}\n`;
+      }).join('\n');
       
       // Try to minify or fallback to original if minification fails
       let minifiedJs = '';
       let minificationFailed = false;
       
-      try {
-        // Minify the combined JavaScript
-        const minified = uglifyJS(allJs, {
-          compress: true,
-          mangle: true
-        });
-        
-        // If minification failed
-        if (minified.error) {
-          minificationFailed = true;
-          throw new Error(`JavaScript minification error: ${minified.error.message}`);
-        }
-        
-        minifiedJs = minified.code;
-      } catch (error) {
-        console.warn('JavaScript minification failed, using original:', error);
+      // Skip minification entirely if it contains problematic content (like HTML tags in JS)
+      const hasProblematicContent = allJs.includes('<') || allJs.includes('>') || allJs.includes('document.write');
+      
+      if (hasProblematicContent) {
+        console.log('Skipping JavaScript minification due to potentially problematic content');
         minificationFailed = true;
         minifiedJs = allJs;
+      } else {
+        try {
+          // Minify the combined JavaScript with conservative settings
+          const minified = uglifyJS(allJs, {
+            compress: {
+              // Conservative compression to preserve functionality
+              sequences: false,      // Don't join consecutive statements
+              conditionals: false,   // Don't optimize if-s and conditional expressions
+              comparisons: false,    // Don't optimize comparisons
+              evaluate: false,       // Don't evaluate constant expressions
+              booleans: false,       // Don't optimize boolean expressions
+              loops: false,          // Don't optimize loops
+              hoist_funs: false,     // Don't hoist function declarations
+              keep_fargs: true,      // Don't drop unused function arguments
+              keep_fnames: true,     // Keep function names for debugging
+              unsafe: false,         // Don't apply unsafe transformations
+              unsafe_comps: false,   // Don't compress expressions like a < b into a < b
+              unsafe_math: false,    // Don't optimize math operations
+              drop_console: false,   // Keep console statements for debugging
+              drop_debugger: false   // Keep debugger statements
+            },
+            mangle: false,          // Don't mangle variable names to preserve functionality
+            keep_fnames: true,      // Keep function names
+            keep_classnames: true   // Keep class names
+          });
+          
+          // If minification failed
+          if (minified.error) {
+            minificationFailed = true;
+            throw new Error(`JavaScript minification error: ${minified.error.message}`);
+          }
+          
+          minifiedJs = minified.code;
+        } catch (error) {
+          console.warn('JavaScript minification failed, using original:', error);
+          minificationFailed = true;
+          minifiedJs = allJs;
+        }
       }
       
       // Process image URLs in JavaScript if optimizing images
