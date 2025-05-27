@@ -278,7 +278,26 @@ export class WebpageOptimizer {
       
       // Process image URLs in JavaScript if optimizing images
       if (this.optimizeImages) {
-        minifiedJs = this.processImagesInJs(minifiedJs);
+        // Update image paths in JavaScript strings
+        minifiedJs = minifiedJs.replace(/(["'])([^"']+\.(jpg|jpeg|png|gif|bmp|svg|webp))(\?[^"']*)?(\1)/gi, (match, quote1, url, ext, query, quote2) => {
+          const fullUrl = url + (query || '');
+          const resolvedUrl = this.resolveUrl(fullUrl);
+          
+          try {
+            const urlObj = new URL(resolvedUrl);
+            const urlPath = urlObj.pathname;
+            const filename = path.basename(urlPath);
+            const dirname = path.dirname(urlPath);
+            
+            // Preserve the directory structure in opt-imgs
+            const relativePath = dirname.startsWith('/') ? dirname.substring(1) : dirname;
+            const newPath = relativePath ? `/opt-imgs/${relativePath}/${filename}` : `/opt-imgs/${filename}`;
+            
+            return match.replace(fullUrl, newPath);
+          } catch (error) {
+            return match;
+          }
+        });
       }
       
       // Write the JavaScript to file (minified or original if minification failed)
@@ -683,6 +702,9 @@ export class WebpageOptimizer {
           const relativeImagePath = relativePath ? `${relativePath}/${originalName}` : originalName;
           const relativeWebpPath = relativePath ? `${relativePath}/${webpName}` : webpName;
           
+          // Debug log to track image processing
+          console.log(`Processing image: ${imgUrl} -> /opt-imgs/${relativeImagePath}`);
+          
           processedImages.set(imgUrl, {
             optimizedPath: relativeImagePath,
             webpPath: relativeWebpPath
@@ -703,6 +725,10 @@ export class WebpageOptimizer {
         if (src && !src.startsWith('data:')) {
           const resolvedSrc = this.resolveUrl(src);
           const processedImg = processedImages.get(resolvedSrc);
+          
+          // Debug log to track URL mapping
+          console.log(`Checking img src: ${src} -> ${resolvedSrc}`);
+          console.log(`Found processed image:`, processedImg ? 'YES' : 'NO');
           
           if (processedImg && this.optimizeImages) {
             if (this.usePictureSources) {
