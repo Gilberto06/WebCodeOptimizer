@@ -33,6 +33,7 @@ export class WebpageOptimizer {
   private embedFonts: boolean;
   private usePictureSources: boolean;
   private optimizeJavaScript: boolean;
+  private optimizeLocalCssOnly: boolean;
   private storage: IStorage;
   private jobDir: string;
   private htmlContent: string = '';
@@ -40,7 +41,7 @@ export class WebpageOptimizer {
   private baseUrl: string = '';
   private baseDir: string = '';
 
-  constructor(jobId: number, url: string, optimizeImages: boolean, compressionLevel: number, downloadFonts: boolean, embedFonts: boolean, usePictureSources: boolean, optimizeJavaScript: boolean, storage: IStorage) {
+  constructor(jobId: number, url: string, optimizeImages: boolean, compressionLevel: number, downloadFonts: boolean, embedFonts: boolean, usePictureSources: boolean, optimizeJavaScript: boolean, optimizeLocalCssOnly: boolean, storage: IStorage) {
     this.jobId = jobId;
     this.url = url;
     this.optimizeImages = optimizeImages;
@@ -49,6 +50,7 @@ export class WebpageOptimizer {
     this.embedFonts = embedFonts;
     this.usePictureSources = usePictureSources;
     this.optimizeJavaScript = optimizeJavaScript;
+    this.optimizeLocalCssOnly = optimizeLocalCssOnly;
     this.storage = storage;
     
     // Create unique directory for this job
@@ -451,6 +453,22 @@ export class WebpageOptimizer {
       let originalSize = 0;
       let inlineStyleCount = 0;
       
+      // Helper function to check if a URL is from the same domain (local)
+      const isLocalResource = (url: string): boolean => {
+        try {
+          if (!url.startsWith('http')) {
+            return true; // Relative URLs are always local
+          }
+          const baseUrl = new URL(this.baseUrl);
+          const resourceUrl = new URL(url);
+          return baseUrl.hostname === resourceUrl.hostname;
+        } catch {
+          return false; // Invalid URLs are skipped
+        }
+      };
+
+      console.log(`Optimize local CSS only: ${this.optimizeLocalCssOnly}`);
+
       // Process each stylesheet link
       for (let i = 0; i < linkTags.length; i++) {
         const link = linkTags[i];
@@ -460,6 +478,13 @@ export class WebpageOptimizer {
           try {
             // Resolve the URL
             const cssUrl = this.resolveUrl(href);
+            
+            // If local CSS only is enabled, skip external resources
+            if (this.optimizeLocalCssOnly && !isLocalResource(cssUrl)) {
+              console.log(`Skipping external CSS (local only mode): ${cssUrl}`);
+              continue;
+            }
+            
             styleSrcs.push(cssUrl);
             
             // Fetch the stylesheet content
@@ -472,6 +497,7 @@ export class WebpageOptimizer {
             const cssContent = await response.text();
             originalSize += Buffer.byteLength(cssContent, 'utf8') / 1024;
             styles.push(cssContent);
+            console.log(`✓ Processed local CSS: ${cssUrl}`);
           } catch (error) {
             console.warn(`Warning: Error fetching stylesheet ${href}:`, error);
             continue;

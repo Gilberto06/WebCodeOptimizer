@@ -39,11 +39,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         downloadFonts: validatedData.downloadFonts,
         embedFonts: validatedData.embedFonts,
         usePictureSources: validatedData.usePictureSources,
-        optimizeJavaScript: validatedData.optimizeJavaScript
+        optimizeJavaScript: validatedData.optimizeJavaScript,
+        optimizeLocalCssOnly: validatedData.optimizeLocalCssOnly
       });
       
       // Start optimization process in the background
-      processOptimizationJob(job.id, validatedData.url, validatedData.optimizeImages, validatedData.compressionLevel, validatedData.downloadFonts, validatedData.embedFonts, validatedData.usePictureSources, validatedData.optimizeJavaScript)
+      processOptimizationJob(job.id, validatedData.url, validatedData.optimizeImages, validatedData.compressionLevel, validatedData.downloadFonts, validatedData.embedFonts, validatedData.usePictureSources, validatedData.optimizeJavaScript, validatedData.optimizeLocalCssOnly)
         .catch(err => console.error(`Error processing job ${job.id}:`, err));
       
       // Return job ID for status checking

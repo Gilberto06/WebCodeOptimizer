@@ -174,6 +174,20 @@ export default function OptimizationForm({ onSubmit, isOptimizing }: Optimizatio
         <div className="mb-4">
           <div className="flex items-center space-x-2">
             <Checkbox 
+              id="optimizeLocalCssOnly" 
+              checked={optimizeLocalCssOnly}
+              onCheckedChange={(checked) => setOptimizeLocalCssOnly(checked === true)}
+            />
+            <Label htmlFor="optimizeLocalCssOnly" className="text-sm text-gray-700">
+              Optimize only local CSS
+            </Label>
+          </div>
+          <p className="mt-1 text-xs text-gray-500 ml-6">Only optimize CSS from your domain, keep external CDN stylesheets unchanged</p>
+        </div>
+
+        <div className="mb-4">
+          <div className="flex items-center space-x-2">
+            <Checkbox 
               id="optimizeJavaScript" 
               checked={optimizeJavaScript}
               onCheckedChange={(checked) => setOptimizeJavaScript(checked === true)}
