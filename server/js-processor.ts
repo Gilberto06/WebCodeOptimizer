@@ -1,6 +1,8 @@
 import { writeFile, mkdir } from 'fs/promises';
 import * as path from 'path';
 import * as UglifyJS from 'uglify-js';
+import * as cheerio from 'cheerio';
+import fetch from 'node-fetch';
 import { IStorage } from './storage';
 
 export class JavaScriptProcessor {

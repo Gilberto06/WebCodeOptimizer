@@ -73,8 +73,15 @@ export class WebpageOptimizer {
         await this.processImages();
       }
       
-      // 3. Process JavaScript
-      await this.processJavaScript();
+      // 3. Process JavaScript with new approach that preserves functionality
+      const jsProcessor = new JavaScriptProcessor(
+        this.jobId, 
+        this.storage, 
+        this.jobDir, 
+        this.$, 
+        this.baseUrl
+      );
+      await jsProcessor.processJavaScript();
       
       // 4. Process CSS
       await this.processCSS();
