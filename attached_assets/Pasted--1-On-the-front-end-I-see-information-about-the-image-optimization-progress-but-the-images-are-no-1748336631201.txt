@@ -1,0 +1,25 @@
+	1.	On the front end, I see information about the image optimization progress, but the images are not included in the ZIP along with the other optimized files.
+	2.	The download button has no visible color and is hard to find. Change the button color to green with white text.
+	3.	Some expandable/dynamic elements of the optimizad pages do not work as the reference page. For example, when optimizing the page “https://smileat.com/collections/todos-los-productos-baby”, the language selector does not display the language switch links. Identify the cause of the issue and implement a solution to ensure that the generated files function the same way as in the reference page. Similarly, when testing “https://www.homeclub.com/es/apartamentos-lujo/malaga/”, there is a modal that displays content in an iframe. In cases like this, the necessary CSS and scripts should be included in the HTML optimization so that it renders just like on the reference page.
+	4.	Below the “Optimize images” checkbox, add a checkbox labeled “Download fonts” and to its right, another labeled “Embed fonts in CSS”. If “Download fonts” is selected, a “fonts” folder should be created and all loaded web fonts from the page should be copied into it. Font paths in the optimized CSS should be updated to point to the downloaded fonts. If “Embed fonts in CSS” is selected, the CSS should be modified to embed the fonts as base64 instead of loading font files.
+	5.	After the final edit of the HTML, a beautifier should be run, ensuring that self-closing tags like <meta> or <br> appear on their own line, and the next tag or text should have the same indentation on the following line.
+	6.	When trying to optimize without selecting the “Optimize images” option, I encountered the following error:
+[plugin:runtime-error-plugin] Cannot read properties of undefined (reading 'original')
+/home/runner/workspace/client/src/components/optimization-progress.tsx:128:32
+126|              <pre className="text-xs font-mono text-gray-700 whitespace-pre-wrap">
+127|                {title === 'JavaScript Processing' && `
+128|  Original JavaScript: ${details.original}KB
+   |                                 ^
+129|  Found ${details.count} files and inline scripts
+130|  Removed unused functions
+    at Step /home/runner/workspace/client/src/components/optimization-progress.tsx:128:32
+Click outside, press Esc key, or fix the code to dismiss.
+You can also disable this overlay by setting server.hmr.overlay to false in vite.config.js.
+7. When optimizing pages and including image optimization in the HTML, I’m seeing relative image references such as:
+ <img width="500" height="183" src="//smileat.com/cdn/shop/files/ES_Megamenu_Nuevos_packs_personalizables_1_500x-optimized_500x.jpg?v=1715026388" alt="">
+or:
+<img src="https://cdn.shopify.com/s/files/1/0051/4336/3672/files/descuento-en-packs-tiempo-limitado.jpg">
+</div></div>
+If the image optimization option was selected, the HTML should be modified according to the previous instructions. In this case, the image path should be relative and use the optimized images saved in the “opt-imgs” folder. If the image optimization option was not selected, all relative image references like src="//domain.com/.../image.jpg" should be changed in the HTML to use absolute paths like src="https://domain.com/.../image.jpg".
+
+Remember that the goal of this application is to provide an optimized version of the HTML and the CSS, JavaScript, and image resources that looks and works as closely as possible to the reference URL. Keep this in mind when applying the necessary fixes.

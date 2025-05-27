@@ -124,32 +124,32 @@ function Step({ title, status, details, error }: StepProps) {
         <div className="mt-2 ml-9 transition-all duration-200 ease-in-out">
           <div className="bg-gray-50 rounded-md p-3 code-block">
             <pre className="text-xs font-mono text-gray-700 whitespace-pre-wrap">
-              {title === 'JavaScript Processing' && `
-Original JavaScript: ${details.original}KB
-Found ${details.count} files and inline scripts
+              {title === 'JavaScript Processing' && details && `
+Original JavaScript: ${details.original || 0}KB
+Found ${details.count || 0} files and inline scripts
 Removed unused functions
-Final minified size: ${details.minified}KB (${Math.round((1 - details.minified / details.original) * 100)}% reduction)
+Final minified size: ${details.minified || 0}KB (${details.original > 0 ? Math.round((1 - (details.minified || 0) / details.original) * 100) : 0}% reduction)
               `}
-              {title === 'CSS Processing' && `
-Original CSS: ${details.original}KB
-Found ${Math.floor(details.count * 0.8)} stylesheets and ${Math.ceil(details.count * 0.2)} inline styles
+              {title === 'CSS Processing' && details && `
+Original CSS: ${details.original || 0}KB
+Found ${Math.floor((details.count || 0) * 0.8)} stylesheets and ${Math.ceil((details.count || 0) * 0.2)} inline styles
 Converted inline styles to .gfw-opt-* classes
 Removed unused selectors
-Final minified size: ${details.minified}KB (${Math.round((1 - details.minified / details.original) * 100)}% reduction)
+Final minified size: ${details.minified || 0}KB (${details.original > 0 ? Math.round((1 - (details.minified || 0) / details.original) * 100) : 0}% reduction)
               `}
-              {title === 'HTML Processing' && `
-Original HTML: ${details.original}KB
+              {title === 'HTML Processing' && details && `
+Original HTML: ${details.original || 0}KB
 Removed script tags and style/link tags
 Replaced inline styles with .gfw-opt-* classes
 Added 1 minified CSS and 1 minified JS reference
-Final optimized size: ${details.optimized}KB (${Math.round((1 - details.optimized / details.original) * 100)}% reduction)
+Final optimized size: ${details.optimized || 0}KB (${details.original > 0 ? Math.round((1 - (details.optimized || 0) / details.original) * 100) : 0}% reduction)
               `}
-              {title === 'Image Optimization' && `
-Found ${details.count} images
+              {title === 'Image Optimization' && details && `
+Found ${details.count || 0} images
 Compressed all images to 96 DPI
 Generated WebP versions in /opt-imgs directory
 Replaced IMG tags with PICTURE elements for WebP support
-Original size: ${details.original}KB → Optimized: ${details.optimized}KB (${Math.round((1 - details.optimized / details.original) * 100)}% reduction)
+Original size: ${details.original || 0}KB → Optimized: ${details.optimized || 0}KB (${details.original > 0 ? Math.round((1 - (details.optimized || 0) / details.original) * 100) : 0}% reduction)
               `}
             </pre>
           </div>
