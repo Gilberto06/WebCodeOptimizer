@@ -72,6 +72,7 @@ export type JSStepDetails = {
   count: number;
   original: number;
   minified: number;
+  minificationSkipped?: boolean;
 };
 
 export type CSSStepDetails = {

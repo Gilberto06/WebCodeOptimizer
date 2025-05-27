@@ -56,8 +56,13 @@ function Step({ title, status, details, error }: StepProps) {
             <p className="mt-1 text-xs text-gray-500">
               {title === 'JavaScript Processing' && (
                 <>
-                  Concatenated and minified {details.count || '0'} JavaScript files
+                  Concatenated {details.minificationSkipped ? 'without minification' : 'and minified'} {details.count || '0'} JavaScript files
                   ({details.original || '0'}KB → {details.minified || '0'}KB)
+                  {details.minificationSkipped && (
+                    <div className="mt-2 p-2 bg-amber-50 border border-amber-200 rounded text-amber-800 text-xs">
+                      ⚠️ Standard JavaScript optimization was skipped to preserve functionality
+                    </div>
+                  )}
                 </>
               )}
               {title === 'CSS Processing' && (

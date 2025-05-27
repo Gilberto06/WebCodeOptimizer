@@ -342,7 +342,8 @@ export class WebpageOptimizer {
         {
           count: scriptTags.length,
           original: Math.round(originalSize * 10) / 10,  // Round to 1 decimal
-          minified: Math.round(minifiedSize * 10) / 10  // Round to 1 decimal
+          minified: Math.round(minifiedSize * 10) / 10,  // Round to 1 decimal
+          minificationSkipped: minificationFailed
         }
       );
     } catch (error) {
