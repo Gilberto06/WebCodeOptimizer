@@ -291,7 +291,7 @@ export class WebpageOptimizer {
             
             // Preserve the directory structure in opt-imgs
             const relativePath = dirname.startsWith('/') ? dirname.substring(1) : dirname;
-            const newPath = relativePath ? `/opt-imgs/${relativePath}/${filename}` : `/opt-imgs/${filename}`;
+            const newPath = relativePath ? `opt-imgs/${relativePath}/${filename}` : `opt-imgs/${filename}`;
             
             return match.replace(fullUrl, newPath);
           } catch (error) {
@@ -711,15 +711,15 @@ export class WebpageOptimizer {
             console.log(`usePictureSources: ${this.usePictureSources}, is inside picture: ${imgEl.parent().is('picture')}`);
             
             // Always update the src attribute regardless of picture sources setting
-            imgEl.attr('src', `/opt-imgs/${processedImg.optimizedPath}`);
+            imgEl.attr('src', `opt-imgs/${processedImg.optimizedPath}`);
             
             if (this.usePictureSources && !imgEl.parent().is('picture')) {
               // Only wrap in picture if not already in one
               const attributes = this.getAttributesString(img);
               imgEl.replaceWith(`
                 <picture>
-                  <source srcset="/opt-imgs/${processedImg.webpPath}" type="image/webp">
-                  <img src="/opt-imgs/${processedImg.optimizedPath}" alt="${imgEl.attr('alt') || ''}" ${attributes}>
+                  <source srcset="opt-imgs/${processedImg.webpPath}" type="image/webp">
+                  <img src="opt-imgs/${processedImg.optimizedPath}" alt="${imgEl.attr('alt') || ''}" ${attributes}>
                 </picture>
               `);
             }
@@ -740,7 +740,7 @@ export class WebpageOptimizer {
               const resolvedUrl = this.resolveUrl(url);
               const processedImg = processedImages.get(resolvedUrl);
               if (processedImg && this.optimizeImages) {
-                parts[0] = `/opt-imgs/${processedImg.optimizedPath}`;
+                parts[0] = `opt-imgs/${processedImg.optimizedPath}`;
               } else if (!this.optimizeImages) {
                 parts[0] = resolvedUrl;
               }
@@ -770,11 +770,11 @@ export class WebpageOptimizer {
                 // Always use optimized path for source elements, maintaining type
                 const currentType = sourceEl.attr('type');
                 if (currentType === 'image/webp' || url.includes('.webp')) {
-                  parts[0] = `/opt-imgs/${processedImg.webpPath}`;
-                  console.log(`Updated source to WebP: /opt-imgs/${processedImg.webpPath}`);
+                  parts[0] = `opt-imgs/${processedImg.webpPath}`;
+                  console.log(`Updated source to WebP: opt-imgs/${processedImg.webpPath}`);
                 } else {
-                  parts[0] = `/opt-imgs/${processedImg.optimizedPath}`;
-                  console.log(`Updated source to optimized: /opt-imgs/${processedImg.optimizedPath}`);
+                  parts[0] = `opt-imgs/${processedImg.optimizedPath}`;
+                  console.log(`Updated source to optimized: opt-imgs/${processedImg.optimizedPath}`);
                 }
               } else if (!this.optimizeImages) {
                 // When not optimizing, ensure absolute URLs
@@ -957,7 +957,7 @@ export class WebpageOptimizer {
         
         // Preserve the directory structure in opt-imgs
         const relativePath = dirname.startsWith('/') ? dirname.substring(1) : dirname;
-        const newPath = relativePath ? `/opt-imgs/${relativePath}/${filename}` : `/opt-imgs/${filename}`;
+        const newPath = relativePath ? `opt-imgs/${relativePath}/${filename}` : `opt-imgs/${filename}`;
         
         return match.replace(fullUrl, newPath);
       } catch (error) {
