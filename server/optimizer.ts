@@ -30,6 +30,7 @@ export class WebpageOptimizer {
   private compressionLevel: number;
   private downloadFonts: boolean;
   private embedFonts: boolean;
+  private usePictureSources: boolean;
   private storage: IStorage;
   private jobDir: string;
   private htmlContent: string = '';
@@ -37,13 +38,14 @@ export class WebpageOptimizer {
   private baseUrl: string = '';
   private baseDir: string = '';
 
-  constructor(jobId: number, url: string, optimizeImages: boolean, compressionLevel: number, downloadFonts: boolean, embedFonts: boolean, storage: IStorage) {
+  constructor(jobId: number, url: string, optimizeImages: boolean, compressionLevel: number, downloadFonts: boolean, embedFonts: boolean, usePictureSources: boolean, storage: IStorage) {
     this.jobId = jobId;
     this.url = url;
     this.optimizeImages = optimizeImages;
     this.compressionLevel = compressionLevel;
     this.downloadFonts = downloadFonts;
     this.embedFonts = embedFonts;
+    this.usePictureSources = usePictureSources;
     this.storage = storage;
     
     // Create unique directory for this job
@@ -682,18 +684,22 @@ export class WebpageOptimizer {
           const processedImg = processedImages.get(resolvedSrc);
           
           if (processedImg && this.optimizeImages) {
-            // If it's already in a picture element, just update the src
-            if (imgEl.parent().is('picture')) {
-              imgEl.attr('src', processedImg.optimizedPath);
+            if (this.usePictureSources) {
+              // Replace with picture element when usePictureSources is enabled
+              if (imgEl.parent().is('picture')) {
+                imgEl.attr('src', processedImg.optimizedPath);
+              } else {
+                const attributes = this.getAttributesString(img);
+                imgEl.replaceWith(`
+                  <picture>
+                    <source srcset="${processedImg.webpPath}" type="image/webp">
+                    <img src="${processedImg.optimizedPath}" alt="${imgEl.attr('alt') || ''}" ${attributes}>
+                  </picture>
+                `);
+              }
             } else {
-              // Replace with picture element
-              const attributes = this.getAttributesString(img);
-              imgEl.replaceWith(`
-                <picture>
-                  <source srcset="${processedImg.webpPath}" type="image/webp">
-                  <img src="${processedImg.optimizedPath}" alt="${imgEl.attr('alt') || ''}" ${attributes}>
-                </picture>
-              `);
+              // Keep original img tag but update path to optimized image
+              imgEl.attr('src', processedImg.optimizedPath);
             }
           } else if (!this.optimizeImages) {
             // When not optimizing images, ensure absolute URLs

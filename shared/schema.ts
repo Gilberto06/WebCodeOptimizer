@@ -58,6 +58,7 @@ export const insertOptimizationJobSchema = createInsertSchema(optimizationJobs).
   compressionLevel: true,
   downloadFonts: true,
   embedFonts: true,
+  usePictureSources: true,
 });
 
 export type InsertOptimizationJob = z.infer<typeof insertOptimizationJobSchema>;

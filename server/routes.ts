@@ -15,7 +15,8 @@ const optimizeRequestSchema = z.object({
   optimizeImages: z.boolean().default(false),
   compressionLevel: z.number().min(1).max(100).default(80),
   downloadFonts: z.boolean().default(false),
-  embedFonts: z.boolean().default(false)
+  embedFonts: z.boolean().default(false),
+  usePictureSources: z.boolean().default(false)
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -35,11 +36,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         optimizeImages: validatedData.optimizeImages,
         compressionLevel: validatedData.compressionLevel,
         downloadFonts: validatedData.downloadFonts,
-        embedFonts: validatedData.embedFonts
+        embedFonts: validatedData.embedFonts,
+        usePictureSources: validatedData.usePictureSources
       });
       
       // Start optimization process in the background
-      processOptimizationJob(job.id, validatedData.url, validatedData.optimizeImages, validatedData.compressionLevel, validatedData.downloadFonts, validatedData.embedFonts)
+      processOptimizationJob(job.id, validatedData.url, validatedData.optimizeImages, validatedData.compressionLevel, validatedData.downloadFonts, validatedData.embedFonts, validatedData.usePictureSources)
         .catch(err => console.error(`Error processing job ${job.id}:`, err));
       
       // Return job ID for status checking
@@ -299,10 +301,11 @@ async function processOptimizationJob(
   optimizeImages: boolean, 
   compressionLevel: number,
   downloadFonts: boolean,
-  embedFonts: boolean
+  embedFonts: boolean,
+  usePictureSources: boolean
 ): Promise<void> {
   try {
-    const optimizer = new WebpageOptimizer(jobId, url, optimizeImages, compressionLevel, downloadFonts, embedFonts, storage);
+    const optimizer = new WebpageOptimizer(jobId, url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources, storage);
     await optimizer.optimize();
   } catch (error) {
     console.error(`Error processing job ${jobId}:`, error);
