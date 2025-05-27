@@ -731,22 +731,21 @@ export class WebpageOptimizer {
           console.log(`Found processed image:`, processedImg ? 'YES' : 'NO');
           
           if (processedImg && this.optimizeImages) {
-            if (this.usePictureSources) {
-              // Replace with picture element when usePictureSources is enabled
-              if (imgEl.parent().is('picture')) {
-                imgEl.attr('src', `/opt-imgs/${processedImg.optimizedPath}`);
-              } else {
-                const attributes = this.getAttributesString(img);
-                imgEl.replaceWith(`
-                  <picture>
-                    <source srcset="/opt-imgs/${processedImg.webpPath}" type="image/webp">
-                    <img src="/opt-imgs/${processedImg.optimizedPath}" alt="${imgEl.attr('alt') || ''}" ${attributes}>
-                  </picture>
-                `);
-              }
-            } else {
-              // Keep original img tag but update path to optimized image
-              imgEl.attr('src', `/opt-imgs/${processedImg.optimizedPath}`);
+            console.log(`Updating image: ${src} -> /opt-imgs/${processedImg.optimizedPath}`);
+            console.log(`usePictureSources: ${this.usePictureSources}, is inside picture: ${imgEl.parent().is('picture')}`);
+            
+            // Always update the src attribute regardless of picture sources setting
+            imgEl.attr('src', `/opt-imgs/${processedImg.optimizedPath}`);
+            
+            if (this.usePictureSources && !imgEl.parent().is('picture')) {
+              // Only wrap in picture if not already in one
+              const attributes = this.getAttributesString(img);
+              imgEl.replaceWith(`
+                <picture>
+                  <source srcset="/opt-imgs/${processedImg.webpPath}" type="image/webp">
+                  <img src="/opt-imgs/${processedImg.optimizedPath}" alt="${imgEl.attr('alt') || ''}" ${attributes}>
+                </picture>
+              `);
             }
           } else if (!this.optimizeImages) {
             // When not optimizing images, ensure absolute URLs
@@ -783,19 +782,23 @@ export class WebpageOptimizer {
         const srcset = sourceEl.attr('srcset');
         
         if (srcset) {
+          console.log(`Processing source srcset: ${srcset}`);
           const newSrcset = srcset.split(',').map(srcPart => {
             const parts = srcPart.trim().split(' ');
             const url = parts[0];
             if (url && !url.startsWith('data:')) {
               const resolvedUrl = this.resolveUrl(url);
               const processedImg = processedImages.get(resolvedUrl);
+              console.log(`Source URL: ${url} -> ${resolvedUrl}, Found: ${processedImg ? 'YES' : 'NO'}`);
               if (processedImg && this.optimizeImages) {
                 // Always use optimized path for source elements, maintaining type
                 const currentType = sourceEl.attr('type');
                 if (currentType === 'image/webp' || url.includes('.webp')) {
                   parts[0] = `/opt-imgs/${processedImg.webpPath}`;
+                  console.log(`Updated source to WebP: /opt-imgs/${processedImg.webpPath}`);
                 } else {
                   parts[0] = `/opt-imgs/${processedImg.optimizedPath}`;
+                  console.log(`Updated source to optimized: /opt-imgs/${processedImg.optimizedPath}`);
                 }
               } else if (!this.optimizeImages) {
                 // When not optimizing, ensure absolute URLs
@@ -805,6 +808,7 @@ export class WebpageOptimizer {
             return parts.join(' ');
           }).join(', ');
           
+          console.log(`Final srcset: ${newSrcset}`);
           sourceEl.attr('srcset', newSrcset);
         }
       });
