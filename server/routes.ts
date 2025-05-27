@@ -313,10 +313,11 @@ async function processOptimizationJob(
   downloadFonts: boolean,
   embedFonts: boolean,
   usePictureSources: boolean,
-  optimizeJavaScript: boolean
+  optimizeJavaScript: boolean,
+  optimizeLocalCssOnly: boolean
 ): Promise<void> {
   try {
-    const optimizer = new WebpageOptimizer(jobId, url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources, optimizeJavaScript, storage);
+    const optimizer = new WebpageOptimizer(jobId, url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources, optimizeJavaScript, optimizeLocalCssOnly, storage);
     await optimizer.optimize();
   } catch (error) {
     console.error(`Error processing job ${jobId}:`, error);
