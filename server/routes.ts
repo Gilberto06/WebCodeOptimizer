@@ -38,11 +38,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         compressionLevel: validatedData.compressionLevel,
         downloadFonts: validatedData.downloadFonts,
         embedFonts: validatedData.embedFonts,
-        usePictureSources: validatedData.usePictureSources
+        usePictureSources: validatedData.usePictureSources,
+        optimizeJavaScript: validatedData.optimizeJavaScript
       });
       
       // Start optimization process in the background
-      processOptimizationJob(job.id, validatedData.url, validatedData.optimizeImages, validatedData.compressionLevel, validatedData.downloadFonts, validatedData.embedFonts, validatedData.usePictureSources)
+      processOptimizationJob(job.id, validatedData.url, validatedData.optimizeImages, validatedData.compressionLevel, validatedData.downloadFonts, validatedData.embedFonts, validatedData.usePictureSources, validatedData.optimizeJavaScript)
         .catch(err => console.error(`Error processing job ${job.id}:`, err));
       
       // Return job ID for status checking
@@ -303,10 +304,11 @@ async function processOptimizationJob(
   compressionLevel: number,
   downloadFonts: boolean,
   embedFonts: boolean,
-  usePictureSources: boolean
+  usePictureSources: boolean,
+  optimizeJavaScript: boolean
 ): Promise<void> {
   try {
-    const optimizer = new WebpageOptimizer(jobId, url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources, storage);
+    const optimizer = new WebpageOptimizer(jobId, url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources, optimizeJavaScript, storage);
     await optimizer.optimize();
   } catch (error) {
     console.error(`Error processing job ${jobId}:`, error);
