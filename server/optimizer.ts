@@ -111,39 +111,49 @@ export class WebpageOptimizer {
   }
 
   /**
-   * Process JavaScript minimally - keep scripts intact, don't optimize at all
+   * Process JavaScript minimally - keep scripts intact, convert relative URLs to absolute
    */
   private async processJavaScriptMinimal(): Promise<void> {
     try {
-      await this.storage.updateOptimizationJobStep(this.jobId, 'js', 'processing');
+      // Convert relative script URLs to absolute URLs
+      console.log(`Processing scripts for URL conversion, base URL: ${this.baseUrl}`);
+      const scriptElements = this.$('script[src]');
+      console.log(`Found ${scriptElements.length} script elements to process`);
       
-      const scriptTags = this.$('script').toArray();
-      
-      // Don't modify any scripts - leave them exactly as they are
-      // This preserves all functionality including dropdowns, modals, transitions
-      console.log(`Skipping JavaScript optimization - keeping ${scriptTags.length} scripts intact`);
-      
-      await this.storage.updateOptimizationJobStep(
-        this.jobId,
-        'js',
-        'completed',
-        {
-          count: scriptTags.length,
-          original: 0,
-          minified: 0,
-          minificationSkipped: true
+      let convertedCount = 0;
+      scriptElements.each((_, element) => {
+        const src = this.$(element).attr('src');
+        console.log(`Processing script with src: ${src}`);
+        
+        if (src && !src.startsWith('http') && !src.startsWith('//')) {
+          try {
+            const baseUrl = new URL(this.baseUrl);
+            let absoluteUrl: string;
+            
+            if (src.startsWith('/')) {
+              // Handle root-relative URLs like "/assets/scripts/app.js"
+              absoluteUrl = `${baseUrl.protocol}//${baseUrl.host}${src}`;
+            } else {
+              // Handle relative URLs like "assets/js/jquery.min.js"
+              absoluteUrl = new URL(src, baseUrl).href;
+            }
+            
+            this.$(element).attr('src', absoluteUrl);
+            console.log(`✓ Updated script src from ${src} to ${absoluteUrl}`);
+            convertedCount++;
+          } catch (error) {
+            console.warn(`Failed to convert script URL: ${src}`, error);
+          }
+        } else {
+          console.log(`Skipping script ${src} (already absolute or protocol-relative)`);
         }
-      );
-    } catch (error) {
-      console.error('Error processing JavaScript minimally:', error);
+      });
       
-      await this.storage.updateOptimizationJobStep(
-        this.jobId,
-        'js',
-        'error',
-        undefined,
-        'Error processing JavaScript'
-      );
+      console.log(`Converted ${convertedCount} script URLs to absolute paths`);
+      
+    } catch (error) {
+      console.error('Error in minimal JavaScript processing:', error);
+      throw error;
     }
   }
 
