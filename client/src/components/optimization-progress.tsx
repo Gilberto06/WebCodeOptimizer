@@ -205,12 +205,14 @@ export default function OptimizationProgress({ isOptimizing, steps }: Optimizati
       </CardHeader>
 
       <CardContent className="px-4 py-4 sm:px-6">
-        <Step 
-          title="JavaScript Processing" 
-          status={steps.js.status}
-          details={steps.js.details}
-          error={steps.js.error}
-        />
+        {steps.js && (
+          <Step 
+            title="JavaScript Processing" 
+            status={steps.js.status}
+            details={steps.js.details}
+            error={steps.js.error}
+          />
+        )}
         
         <Step 
           title="CSS Processing" 
