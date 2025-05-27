@@ -208,9 +208,9 @@ export class WebpageOptimizer {
   }
 
   /**
-   * Process JavaScript files and inline scripts
+   * Process JavaScript files and inline scripts (DEPRECATED - use conditional logic in optimize())
    */
-  private async processJavaScript(): Promise<void> {
+  private async processJavaScriptOld(): Promise<void> {
     try {
       // Update status
       await this.storage.updateOptimizationJobStep(this.jobId, 'js', 'processing');
@@ -573,6 +573,28 @@ export class WebpageOptimizer {
         this.$('script').remove();
         // Add the minified JS before the closing body tag
         this.$('body').append('<script src="scripts-min.js"></script>');
+      } else {
+        // When JavaScript optimization is disabled, convert absolute URLs to relative paths
+        this.$('script[src]').each((_, element) => {
+          const src = this.$(element).attr('src');
+          if (src && src.startsWith('http')) {
+            try {
+              const url = new URL(src);
+              const baseUrl = new URL(this.baseUrl);
+              // Only update URLs from the same domain
+              if (url.hostname === baseUrl.hostname) {
+                let relativePath = url.pathname;
+                // Remove leading slash for relative path
+                if (relativePath.startsWith('/')) {
+                  relativePath = relativePath.substring(1);
+                }
+                this.$(element).attr('src', relativePath);
+              }
+            } catch (error) {
+              // Skip invalid URLs
+            }
+          }
+        });
       }
       
       // Remove all style tags and stylesheet links
