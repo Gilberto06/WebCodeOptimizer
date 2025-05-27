@@ -84,8 +84,10 @@ export class WebpageOptimizer {
       
       return zipPath;
     } catch (error) {
+      // Mark the job as failed and don't throw to prevent endless loops
       await this.storage.updateOptimizationJobStatus(this.jobId, 'failed');
-      throw error;
+      console.error(`Optimization failed for job ${this.jobId}:`, error);
+      return '';
     }
   }
 

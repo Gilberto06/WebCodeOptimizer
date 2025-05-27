@@ -306,6 +306,10 @@ async function processOptimizationJob(
     await optimizer.optimize();
   } catch (error) {
     console.error(`Error processing job ${jobId}:`, error);
-    await storage.updateOptimizationJobStatus(jobId, 'failed');
+    try {
+      await storage.updateOptimizationJobStatus(jobId, 'failed');
+    } catch (storageError) {
+      console.error(`Error updating job status for ${jobId}:`, storageError);
+    }
   }
 }
