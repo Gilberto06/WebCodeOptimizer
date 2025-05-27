@@ -69,7 +69,9 @@ export default function Home() {
           <PageHeader />
           
           <OptimizationForm 
-            onSubmit={startOptimization}
+            onSubmit={(url, optimizeImages, compressionLevel, downloadFonts, embedFonts) => 
+              startOptimization(url, optimizeImages, compressionLevel, downloadFonts, embedFonts)
+            }
             isOptimizing={isOptimizing}
           />
           

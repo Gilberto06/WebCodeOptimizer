@@ -22,6 +22,8 @@ export const optimizationJobs = pgTable("optimization_jobs", {
   url: text("url").notNull(),
   optimizeImages: boolean("optimize_images").default(false),
   compressionLevel: integer("compression_level").default(80),
+  downloadFonts: boolean("download_fonts").default(false),
+  embedFonts: boolean("embed_fonts").default(false),
   status: text("status").notNull().default("pending"),
   error: text("error"),
   originalSizes: jsonb("original_sizes").$type<{
@@ -53,6 +55,8 @@ export const insertOptimizationJobSchema = createInsertSchema(optimizationJobs).
   url: true,
   optimizeImages: true,
   compressionLevel: true,
+  downloadFonts: true,
+  embedFonts: true,
 });
 
 export type InsertOptimizationJob = z.infer<typeof insertOptimizationJobSchema>;

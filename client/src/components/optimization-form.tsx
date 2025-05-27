@@ -17,10 +17,12 @@ export default function OptimizationForm({ onSubmit, isOptimizing }: Optimizatio
   const [url, setUrl] = useState('');
   const [optimizeImages, setOptimizeImages] = useState(true);
   const [compressionLevel, setCompressionLevel] = useState(80);
+  const [downloadFonts, setDownloadFonts] = useState(false);
+  const [embedFonts, setEmbedFonts] = useState(false);
 
   const handleSubmit = () => {
     if (url) {
-      onSubmit(url, optimizeImages, compressionLevel);
+      onSubmit(url, optimizeImages, compressionLevel, downloadFonts, embedFonts);
     }
   };
 
@@ -73,44 +75,76 @@ export default function OptimizationForm({ onSubmit, isOptimizing }: Optimizatio
           <p className="mt-1 text-xs text-gray-500">Enter the complete URL of the webpage you want to optimize</p>
         </div>
 
-        <div className="mb-5 grid grid-cols-1 gap-y-4 sm:grid-cols-2 sm:gap-x-6">
-          <div>
-            <div className="flex items-center space-x-2">
-              <Checkbox 
-                id="optimizeImages" 
-                checked={optimizeImages}
-                onCheckedChange={(checked) => setOptimizeImages(checked === true)}
-              />
-              <Label htmlFor="optimizeImages" className="text-sm text-gray-700">
-                Optimize Images
-              </Label>
+        <div className="mb-5 space-y-4">
+          <div className="grid grid-cols-1 gap-y-4 sm:grid-cols-2 sm:gap-x-6">
+            <div>
+              <div className="flex items-center space-x-2">
+                <Checkbox 
+                  id="optimizeImages" 
+                  checked={optimizeImages}
+                  onCheckedChange={(checked) => setOptimizeImages(checked === true)}
+                />
+                <Label htmlFor="optimizeImages" className="text-sm text-gray-700">
+                  Optimize Images
+                </Label>
+              </div>
+              <p className="mt-1 text-xs text-gray-500 ml-6">Compress and convert images to WebP format</p>
             </div>
-            <p className="mt-1 text-xs text-gray-500 ml-6">Compress and convert images to WebP format</p>
+
+            {optimizeImages && (
+              <div className="transition-all duration-200 ease-in-out">
+                <Label htmlFor="compressionLevel" className="block text-sm font-medium text-gray-700 mb-1">
+                  Compression Level
+                </Label>
+                <div className="flex items-center space-x-2">
+                  <Slider
+                    id="compressionLevel"
+                    value={[compressionLevel]}
+                    min={1}
+                    max={100}
+                    step={1}
+                    onValueChange={(value) => setCompressionLevel(value[0])}
+                    className="w-full"
+                  />
+                  <span className="text-sm font-medium w-8 text-gray-700">{compressionLevel}</span>
+                </div>
+                <div className="flex justify-between text-xs text-gray-500 mt-1">
+                  <span>Lower Quality</span>
+                  <span>Higher Quality</span>
+                </div>
+              </div>
+            )}
           </div>
 
-          {optimizeImages && (
-            <div className="transition-all duration-200 ease-in-out">
-              <Label htmlFor="compressionLevel" className="block text-sm font-medium text-gray-700 mb-1">
-                Compression Level
-              </Label>
+          <div className="grid grid-cols-1 gap-y-4 sm:grid-cols-2 sm:gap-x-6">
+            <div>
               <div className="flex items-center space-x-2">
-                <Slider
-                  id="compressionLevel"
-                  value={[compressionLevel]}
-                  min={1}
-                  max={100}
-                  step={1}
-                  onValueChange={(value) => setCompressionLevel(value[0])}
-                  className="w-full"
+                <Checkbox 
+                  id="downloadFonts" 
+                  checked={downloadFonts}
+                  onCheckedChange={(checked) => setDownloadFonts(checked === true)}
                 />
-                <span className="text-sm font-medium w-8 text-gray-700">{compressionLevel}</span>
+                <Label htmlFor="downloadFonts" className="text-sm text-gray-700">
+                  Download Fonts
+                </Label>
               </div>
-              <div className="flex justify-between text-xs text-gray-500 mt-1">
-                <span>Lower Quality</span>
-                <span>Higher Quality</span>
-              </div>
+              <p className="mt-1 text-xs text-gray-500 ml-6">Download web fonts and update CSS paths</p>
             </div>
-          )}
+
+            <div>
+              <div className="flex items-center space-x-2">
+                <Checkbox 
+                  id="embedFonts" 
+                  checked={embedFonts}
+                  onCheckedChange={(checked) => setEmbedFonts(checked === true)}
+                />
+                <Label htmlFor="embedFonts" className="text-sm text-gray-700">
+                  Embed Fonts in CSS
+                </Label>
+              </div>
+              <p className="mt-1 text-xs text-gray-500 ml-6">Embed fonts as base64 in CSS files</p>
+            </div>
+          </div>
         </div>
 
         <Separator className="mb-4" />

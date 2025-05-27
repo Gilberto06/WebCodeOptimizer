@@ -13,7 +13,9 @@ import { fromZodError } from 'zod-validation-error';
 const optimizeRequestSchema = z.object({
   url: z.string().url("Please enter a valid URL"),
   optimizeImages: z.boolean().default(false),
-  compressionLevel: z.number().min(1).max(100).default(80)
+  compressionLevel: z.number().min(1).max(100).default(80),
+  downloadFonts: z.boolean().default(false),
+  embedFonts: z.boolean().default(false)
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -31,11 +33,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const job = await storage.createOptimizationJob({
         url: validatedData.url,
         optimizeImages: validatedData.optimizeImages,
-        compressionLevel: validatedData.compressionLevel
+        compressionLevel: validatedData.compressionLevel,
+        downloadFonts: validatedData.downloadFonts,
+        embedFonts: validatedData.embedFonts
       });
       
       // Start optimization process in the background
-      processOptimizationJob(job.id, validatedData.url, validatedData.optimizeImages, validatedData.compressionLevel)
+      processOptimizationJob(job.id, validatedData.url, validatedData.optimizeImages, validatedData.compressionLevel, validatedData.downloadFonts, validatedData.embedFonts)
         .catch(err => console.error(`Error processing job ${job.id}:`, err));
       
       // Return job ID for status checking
@@ -293,10 +297,12 @@ async function processOptimizationJob(
   jobId: number, 
   url: string, 
   optimizeImages: boolean, 
-  compressionLevel: number
+  compressionLevel: number,
+  downloadFonts: boolean,
+  embedFonts: boolean
 ): Promise<void> {
   try {
-    const optimizer = new WebpageOptimizer(jobId, url, optimizeImages, compressionLevel, storage);
+    const optimizer = new WebpageOptimizer(jobId, url, optimizeImages, compressionLevel, downloadFonts, embedFonts, storage);
     await optimizer.optimize();
   } catch (error) {
     console.error(`Error processing job ${jobId}:`, error);
