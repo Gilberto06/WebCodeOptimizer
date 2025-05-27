@@ -9,7 +9,7 @@ import { Separator } from '@/components/ui/separator';
 import { RotateCw, Link } from 'lucide-react';
 
 interface OptimizationFormProps {
-  onSubmit: (url: string, optimizeImages: boolean, compressionLevel: number, downloadFonts: boolean, embedFonts: boolean, usePictureSources: boolean) => void;
+  onSubmit: (url: string, optimizeImages: boolean, compressionLevel: number, downloadFonts: boolean, embedFonts: boolean, usePictureSources: boolean, optimizeJavaScript: boolean) => void;
   isOptimizing: boolean;
 }
 
@@ -20,10 +20,11 @@ export default function OptimizationForm({ onSubmit, isOptimizing }: Optimizatio
   const [downloadFonts, setDownloadFonts] = useState(false);
   const [embedFonts, setEmbedFonts] = useState(false);
   const [usePictureSources, setUsePictureSources] = useState(false);
+  const [optimizeJavaScript, setOptimizeJavaScript] = useState(false);
 
   const handleSubmit = () => {
     if (url) {
-      onSubmit(url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources);
+      onSubmit(url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources, optimizeJavaScript);
     }
   };
 
@@ -165,6 +166,22 @@ export default function OptimizationForm({ onSubmit, isOptimizing }: Optimizatio
               <p className="mt-1 text-xs text-gray-500 ml-6">Embed fonts as base64 in CSS files</p>
             </div>
           </div>
+        </div>
+
+        <Separator className="mb-4" />
+
+        <div className="mb-4">
+          <div className="flex items-center space-x-2">
+            <Checkbox 
+              id="optimizeJavaScript" 
+              checked={optimizeJavaScript}
+              onCheckedChange={(checked) => setOptimizeJavaScript(checked === true)}
+            />
+            <Label htmlFor="optimizeJavaScript" className="text-sm text-gray-700">
+              Optimize JavaScript
+            </Label>
+          </div>
+          <p className="mt-1 text-xs text-gray-500 ml-6">Concatenate and minify JavaScript files (may affect functionality)</p>
         </div>
 
         <Separator className="mb-4" />
