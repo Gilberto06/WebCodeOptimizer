@@ -67,19 +67,19 @@ export class WebpageOptimizer {
       // 1. Fetch and parse the HTML
       await this.fetchHTML();
       
-      // 2. Process JavaScript
-      await this.processJavaScript();
-      
-      // 3. Process CSS
-      await this.processCSS();
-      
-      // 4. Process HTML
-      await this.processHTML();
-      
-      // 5. Process images if needed
+      // 2. Process images first if needed (before HTML processing)
       if (this.optimizeImages) {
         await this.processImages();
       }
+      
+      // 3. Process JavaScript
+      await this.processJavaScript();
+      
+      // 4. Process CSS
+      await this.processCSS();
+      
+      // 5. Process HTML (this saves the final HTML with all updates)
+      await this.processHTML();
       
       // 6. Create package
       const zipPath = await this.createPackage();
