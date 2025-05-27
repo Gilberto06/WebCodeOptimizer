@@ -679,8 +679,8 @@ export class WebpageOptimizer {
           const relativeWebpPath = relativePath ? `${relativePath}/${webpName}` : webpName;
           
           processedImages.set(imgUrl, {
-            optimizedPath: `opt-imgs/${relativeImagePath}`,
-            webpPath: `opt-imgs/${relativeWebpPath}`
+            optimizedPath: relativeImagePath,
+            webpPath: relativeWebpPath
           });
         } catch (error) {
           console.warn(`Warning: Error processing image ${imgUrl}:`, error);
