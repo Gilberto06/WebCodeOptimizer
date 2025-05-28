@@ -554,39 +554,89 @@ export class WebpageOptimizer {
         styles.push(inlineStyles);
       }
       
-      // Concatenate all styles
-      let allCss = styles.join('\n');
+      // Process CSS - with or without concatenation based on single CSS mode
+      let minifiedSize = 0;
       
-      // Process fonts based on user options
-      allCss = await this.processFonts(allCss);
-      
-      // Process image URLs in CSS
-      allCss = this.processImagesInCss(allCss);
-      
-      // Minify the combined CSS with conservative settings to preserve layout
-      const cleanCss = new CleanCSS({
-        level: 1,  // Basic optimizations only - preserves functionality
-        compatibility: '*',
-        specialComments: 'all',  // Keep all comments
-        aggressiveMerging: false,  // Don't merge selectors aggressively
-        mediaMerging: false,  // Don't merge media queries
-        restructureRules: false,  // Don't restructure rules
-        shorthandCompacting: false,  // Don't compact shorthand properties aggressively
-        removeEmpty: false  // Keep empty rules (might be used by JS)
-      });
-      
-      const minified = cleanCss.minify(allCss);
-      
-      // If minification had errors
-      if (minified.errors && minified.errors.length > 0) {
-        throw new Error(`CSS minification errors: ${minified.errors.join(', ')}`);
+      if (this.optimizeSingleCss && styles.length > 0) {
+        // For single CSS optimization, process each file individually without concatenation
+        for (let i = 0; i < styles.length; i++) {
+          let cssContent = styles[i];
+          const cssUrl = styleSrcs[i];
+          
+          // Process fonts based on user options
+          cssContent = await this.processFonts(cssContent);
+          
+          // Process image URLs in CSS
+          cssContent = this.processImagesInCss(cssContent);
+          
+          // Minify the CSS with conservative settings
+          const cleanCss = new CleanCSS({
+            level: 1,  // Basic optimizations only - preserves functionality
+            compatibility: '*',
+            specialComments: 'all',  // Keep all comments
+            aggressiveMerging: false,  // Don't merge selectors aggressively
+            mediaMerging: false,  // Don't merge media queries
+            restructureRules: false,  // Don't restructure rules
+            shorthandCompacting: false,  // Don't compact shorthand properties aggressively
+            removeEmpty: false  // Keep empty rules (might be used by JS)
+          });
+          
+          const minified = cleanCss.minify(cssContent);
+          
+          // If minification had errors
+          if (minified.errors && minified.errors.length > 0) {
+            console.warn(`CSS minification warnings for ${cssUrl}:`, minified.errors);
+          }
+          
+          const minifiedCss = minified.styles;
+          minifiedSize += Buffer.byteLength(minifiedCss, 'utf8') / 1024;
+          
+          // Save individual optimized CSS file with -min suffix
+          const urlPath = new URL(cssUrl).pathname;
+          const originalFileName = path.basename(urlPath).replace(/\?.*$/, ''); // Remove query params
+          const fileNameWithoutExt = path.parse(originalFileName).name;
+          const fileExt = path.parse(originalFileName).ext;
+          const minFileName = `${fileNameWithoutExt}-min${fileExt}`;
+          const cssFilePath = path.join(this.jobDir, minFileName);
+          await writeFile(cssFilePath, minifiedCss);
+          
+          console.log(`✓ Optimized single CSS file: ${originalFileName} → ${minFileName} (${Math.round((Buffer.byteLength(cssContent, 'utf8') / 1024) * 10) / 10} → ${Math.round((Buffer.byteLength(minifiedCss, 'utf8') / 1024) * 10) / 10} KB)`);
+        }
+      } else {
+        // Standard concatenation approach
+        let allCss = styles.join('\n');
+        
+        // Process fonts based on user options
+        allCss = await this.processFonts(allCss);
+        
+        // Process image URLs in CSS
+        allCss = this.processImagesInCss(allCss);
+        
+        // Minify the combined CSS with conservative settings to preserve layout
+        const cleanCss = new CleanCSS({
+          level: 1,  // Basic optimizations only - preserves functionality
+          compatibility: '*',
+          specialComments: 'all',  // Keep all comments
+          aggressiveMerging: false,  // Don't merge selectors aggressively
+          mediaMerging: false,  // Don't merge media queries
+          restructureRules: false,  // Don't restructure rules
+          shorthandCompacting: false,  // Don't compact shorthand properties aggressively
+          removeEmpty: false  // Keep empty rules (might be used by JS)
+        });
+        
+        const minified = cleanCss.minify(allCss);
+        
+        // If minification had errors
+        if (minified.errors && minified.errors.length > 0) {
+          throw new Error(`CSS minification errors: ${minified.errors.join(', ')}`);
+        }
+        
+        // Write the minified CSS to file
+        const minifiedCss = minified.styles;
+        minifiedSize = Buffer.byteLength(minifiedCss, 'utf8') / 1024;
+        
+        await writeFile(path.join(this.jobDir, 'styles-min.css'), minifiedCss);
       }
-      
-      // Write the minified CSS to file
-      const minifiedCss = minified.styles;
-      const minifiedSize = Buffer.byteLength(minifiedCss, 'utf8') / 1024;
-      
-      await writeFile(path.join(this.jobDir, 'styles-min.css'), minifiedCss);
       
       // Update job with stats
       await this.storage.updateOptimizationJobStep(
@@ -640,11 +690,14 @@ export class WebpageOptimizer {
           const link = links.eq(i);
           const href = link.attr('href');
           if (href && href.includes(this.singleCssFileName)) {
-            // Replace with optimized version
+            // Replace with optimized version with -min suffix
             const urlPath = new URL(this.resolveUrl(href)).pathname;
-            const fileName = path.basename(urlPath).replace(/\?.*$/, '');
-            link.attr('href', fileName);
-            console.log(`✓ Replaced CSS reference: ${href} → ${fileName}`);
+            const originalFileName = path.basename(urlPath).replace(/\?.*$/, '');
+            const fileNameWithoutExt = path.parse(originalFileName).name;
+            const fileExt = path.parse(originalFileName).ext;
+            const minFileName = `${fileNameWithoutExt}-min${fileExt}`;
+            link.attr('href', minFileName);
+            console.log(`✓ Replaced CSS reference: ${href} → ${minFileName}`);
             break;
           }
         }
