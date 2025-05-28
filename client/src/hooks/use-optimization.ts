@@ -49,8 +49,8 @@ export function useOptimization({ jobId, setJobId }: UseOptimizationProps) {
         usePictureSources,
         optimizeJavaScript,
         optimizeLocalCssOnly,
-        optimizeSingleCss,
-        singleCssFileName
+        optimizeSingleCss: optimizeSingleCss,
+        singleCssFileName: singleCssFileName
       });
       
       const data = await response.json();
