@@ -925,8 +925,15 @@ export class WebpageOptimizer {
         }
       });
       
+      // Process images in batches to avoid overwhelming the system
+      const imageUrlArray = Array.from(allImageUrls);
+      const maxImages = Math.min(imageUrlArray.length, 50); // Limit to 50 images maximum
+      const imagesToProcess = imageUrlArray.slice(0, maxImages);
+      
+      console.log(`Processing ${imagesToProcess.length} images (limited from ${imageUrlArray.length} total)`);
+      
       // Process each unique image
-      for (const imgUrl of Array.from(allImageUrls)) {
+      for (const imgUrl of imagesToProcess) {
         try {
           // Avoid processing the same image multiple times
           if (sourceImgs.has(imgUrl)) {
@@ -953,9 +960,20 @@ export class WebpageOptimizer {
           const originalName = filename;
           const webpName = `${basename}.webp`;
           
-          // Download and process the actual image
+          // Download and process the actual image with timeout
           try {
-            const imageResponse = await fetch(imgUrl);
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+            
+            const imageResponse = await fetch(imgUrl, { 
+              signal: controller.signal,
+              headers: {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+              }
+            });
+            
+            clearTimeout(timeoutId);
+            
             if (imageResponse.ok) {
               const imageBuffer = await imageResponse.arrayBuffer();
               const originalImageSize = imageBuffer.byteLength;
