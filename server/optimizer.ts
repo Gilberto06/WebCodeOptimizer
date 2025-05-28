@@ -101,10 +101,13 @@ export class WebpageOptimizer {
       // 4. Process CSS
       await this.processCSS();
       
-      // 5. Process HTML (this saves the final HTML with all updates)
+      // 5. Convert protocol-relative URLs to absolute URLs
+      await this.convertProtocolRelativeUrls();
+      
+      // 6. Process HTML (this saves the final HTML with all updates)
       await this.processHTML();
       
-      // 6. Create package
+      // 7. Create package
       const zipPath = await this.createPackage();
       
       return zipPath;
@@ -675,6 +678,82 @@ export class WebpageOptimizer {
       );
       throw error;
     }
+  }
+
+  /**
+   * Convert protocol-relative URLs to absolute URLs in all HTML elements
+   */
+  private async convertProtocolRelativeUrls(): Promise<void> {
+    console.log('🔗 Converting protocol-relative URLs to absolute URLs...');
+    
+    // Convert img src attributes
+    this.$('img').each((_, img) => {
+      const imgEl = this.$(img);
+      const src = imgEl.attr('src');
+      
+      if (src && src.startsWith('//')) {
+        const resolvedSrc = this.resolveUrl(src);
+        console.log(`🔗 Converting img src: ${src} -> ${resolvedSrc}`);
+        imgEl.attr('src', resolvedSrc);
+      }
+      
+      // Convert srcset attributes
+      const srcset = imgEl.attr('srcset');
+      if (srcset) {
+        const newSrcset = srcset.split(',').map(srcPart => {
+          const parts = srcPart.trim().split(' ');
+          const url = parts[0];
+          if (url && url.startsWith('//')) {
+            const resolvedUrl = this.resolveUrl(url);
+            console.log(`🔗 Converting srcset URL: ${url} -> ${resolvedUrl}`);
+            parts[0] = resolvedUrl;
+          }
+          return parts.join(' ');
+        }).join(', ');
+        
+        imgEl.attr('srcset', newSrcset);
+      }
+    });
+    
+    // Convert other elements with src attributes (like scripts, iframes, etc.)
+    this.$('[src^="//"]').each((_, element) => {
+      const el = this.$(element);
+      const src = el.attr('src');
+      if (src && src.startsWith('//')) {
+        const resolvedSrc = this.resolveUrl(src);
+        console.log(`🔗 Converting ${element.tagName} src: ${src} -> ${resolvedSrc}`);
+        el.attr('src', resolvedSrc);
+      }
+    });
+    
+    // Convert href attributes (like links, anchors)
+    this.$('[href^="//"]').each((_, element) => {
+      const el = this.$(element);
+      const href = el.attr('href');
+      if (href && href.startsWith('//')) {
+        const resolvedHref = this.resolveUrl(href);
+        console.log(`🔗 Converting ${element.tagName} href: ${href} -> ${resolvedHref}`);
+        el.attr('href', resolvedHref);
+      }
+    });
+    
+    // Convert background images in style attributes
+    this.$('[style*="//"]').each((_, element) => {
+      const el = this.$(element);
+      const style = el.attr('style');
+      if (style) {
+        const updatedStyle = style.replace(/url\s*\(\s*(['"]?)(\/\/[^'")]+)(['"]?)\s*\)/g, (match, quote1, url, quote2) => {
+          const resolvedUrl = this.resolveUrl(url);
+          console.log(`🔗 Converting background URL: ${url} -> ${resolvedUrl}`);
+          return `url(${quote1}${resolvedUrl}${quote2})`;
+        });
+        if (style !== updatedStyle) {
+          el.attr('style', updatedStyle);
+        }
+      }
+    });
+    
+    console.log('✅ Protocol-relative URL conversion completed');
   }
 
   /**
