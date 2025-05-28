@@ -950,10 +950,12 @@ export class WebpageOptimizer {
                 </picture>
               `);
             }
-          } else if (!this.optimizeImages) {
-            // When not optimizing images, ensure absolute URLs
-            const resolvedSrc = this.resolveUrl(src);
-            imgEl.attr('src', resolvedSrc);
+          } else {
+            // When not optimizing images, ensure absolute URLs for protocol-relative URLs
+            if (src.startsWith('//') || src.startsWith('/')) {
+              const resolvedSrc = this.resolveUrl(src);
+              imgEl.attr('src', resolvedSrc);
+            }
           }
         }
         
@@ -968,8 +970,11 @@ export class WebpageOptimizer {
               const processedImg = processedImages.get(resolvedUrl);
               if (processedImg && this.optimizeImages) {
                 parts[0] = `opt-imgs/${processedImg.optimizedPath}`;
-              } else if (!this.optimizeImages) {
-                parts[0] = resolvedUrl;
+              } else {
+                // When not optimizing images, ensure absolute URLs for protocol-relative URLs
+                if (url.startsWith('//') || url.startsWith('/')) {
+                  parts[0] = resolvedUrl;
+                }
               }
             }
             return parts.join(' ');
