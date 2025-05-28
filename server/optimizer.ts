@@ -563,9 +563,16 @@ export class WebpageOptimizer {
       // Process image URLs in CSS
       allCss = this.processImagesInCss(allCss);
       
-      // Minify the combined CSS
+      // Minify the combined CSS with conservative settings to preserve layout
       const cleanCss = new CleanCSS({
-        level: 2,  // Advanced optimizations
+        level: 1,  // Basic optimizations only - preserves functionality
+        compatibility: '*',
+        specialComments: 'all',  // Keep all comments
+        aggressiveMerging: false,  // Don't merge selectors aggressively
+        mediaMerging: false,  // Don't merge media queries
+        restructureRules: false,  // Don't restructure rules
+        shorthandCompacting: false,  // Don't compact shorthand properties aggressively
+        removeEmpty: false  // Keep empty rules (might be used by JS)
       });
       
       const minified = cleanCss.minify(allCss);
