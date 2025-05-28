@@ -17,7 +17,10 @@ const optimizeRequestSchema = z.object({
   downloadFonts: z.boolean().default(false),
   embedFonts: z.boolean().default(false),
   usePictureSources: z.boolean().default(false),
-  optimizeJavaScript: z.boolean().default(false)
+  optimizeJavaScript: z.boolean().default(false),
+  optimizeLocalCssOnly: z.boolean().default(false),
+  optimizeSingleCss: z.boolean().default(false),
+  singleCssFileName: z.string().optional()
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {

@@ -472,6 +472,7 @@ export class WebpageOptimizer {
       };
 
       console.log(`Optimize local CSS only: ${this.optimizeLocalCssOnly}`);
+      console.log(`Optimize single CSS: ${this.optimizeSingleCss}, file: ${this.singleCssFileName}`);
 
       // Process each stylesheet link
       for (let i = 0; i < linkTags.length; i++) {
@@ -483,9 +484,17 @@ export class WebpageOptimizer {
             // Resolve the URL
             const cssUrl = this.resolveUrl(href);
             
-            // If local CSS only is enabled, skip external resources
-            if (this.optimizeLocalCssOnly && !isLocalResource(cssUrl)) {
-              console.log(`Skipping external CSS (local only mode): ${cssUrl}`);
+            // Check if we should only optimize a single CSS file
+            if (this.optimizeSingleCss && this.singleCssFileName) {
+              if (!cssUrl.includes(this.singleCssFileName)) {
+                console.log(`⏭ Skipping CSS (not target file): ${cssUrl}`);
+                continue;
+              }
+              console.log(`🎯 Found target CSS file: ${cssUrl}`);
+            }
+            // Check if we should only optimize local CSS
+            else if (this.optimizeLocalCssOnly && !isLocalResource(cssUrl)) {
+              console.log(`⏭ Skipping external CSS (local only mode): ${cssUrl}`);
               continue;
             }
             
@@ -501,7 +510,7 @@ export class WebpageOptimizer {
             const cssContent = await response.text();
             originalSize += Buffer.byteLength(cssContent, 'utf8') / 1024;
             styles.push(cssContent);
-            console.log(`✓ Processed local CSS: ${cssUrl}`);
+            console.log(`✓ Processing CSS: ${cssUrl}`);
           } catch (error) {
             console.warn(`Warning: Error fetching stylesheet ${href}:`, error);
             continue;
