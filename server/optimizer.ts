@@ -632,18 +632,34 @@ export class WebpageOptimizer {
       }
       // Note: URL conversion is handled in processJavaScriptMinimal() when optimization is disabled
       
-      // Remove all style tags and stylesheet links
-      this.$('style').remove();
-      this.$('link[rel="stylesheet"]').remove();
-      
-      // Remove preload links for CSS and JS
-      this.$('link[rel="preload"][as="style"]').remove();
-      this.$('link[rel="preload"][as="script"]').remove();
-      
-      // Note: Image processing and URL updates are handled in processImages() method
-      
-      // Add the minified CSS to the head
-      this.$('head').append('<link rel="stylesheet" href="styles-min.css">');
+      // Handle CSS references based on optimization mode
+      if (this.optimizeSingleCss && this.singleCssFileName) {
+        // For single CSS optimization, only replace the specific file reference
+        const links = this.$('link[rel="stylesheet"]');
+        for (let i = 0; i < links.length; i++) {
+          const link = links.eq(i);
+          const href = link.attr('href');
+          if (href && href.includes(this.singleCssFileName)) {
+            // Replace with optimized version
+            const urlPath = new URL(this.resolveUrl(href)).pathname;
+            const fileName = path.basename(urlPath).replace(/\?.*$/, '');
+            link.attr('href', fileName);
+            console.log(`✓ Replaced CSS reference: ${href} → ${fileName}`);
+            break;
+          }
+        }
+      } else {
+        // Standard mode: remove all and add concatenated CSS
+        this.$('style').remove();
+        this.$('link[rel="stylesheet"]').remove();
+        
+        // Remove preload links for CSS and JS
+        this.$('link[rel="preload"][as="style"]').remove();
+        this.$('link[rel="preload"][as="script"]').remove();
+        
+        // Add the minified CSS to the head
+        this.$('head').append('<link rel="stylesheet" href="styles-min.css">');
+      }
       
       // Get the optimized HTML
       let optimizedHtml = this.$.html();
