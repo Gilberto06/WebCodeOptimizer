@@ -24,7 +24,7 @@ export function useOptimization({ jobId, setJobId }: UseOptimizationProps) {
   });
 
   // Start the optimization process
-  const startOptimization = async (url: string, optimizeImages: boolean, compressionLevel: number, downloadFonts: boolean, embedFonts: boolean, usePictureSources: boolean, optimizeJavaScript: boolean, optimizeLocalCssOnly: boolean) => {
+  const startOptimization = async (url: string, optimizeImages: boolean, compressionLevel: number, downloadFonts: boolean, embedFonts: boolean, usePictureSources: boolean, optimizeJavaScript: boolean, optimizeLocalCssOnly: boolean, optimizeSingleCss: boolean, singleCssFileName: string) => {
     try {
       setIsOptimizing(true);
       setOptimizationComplete(false);
