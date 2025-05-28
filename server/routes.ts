@@ -40,11 +40,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         embedFonts: validatedData.embedFonts,
         usePictureSources: validatedData.usePictureSources,
         optimizeJavaScript: validatedData.optimizeJavaScript,
-        optimizeLocalCssOnly: validatedData.optimizeLocalCssOnly
+        optimizeLocalCssOnly: validatedData.optimizeLocalCssOnly,
+        optimizeSingleCss: validatedData.optimizeSingleCss,
+        singleCssFileName: validatedData.singleCssFileName
       });
       
       // Start optimization process in the background
-      processOptimizationJob(job.id, validatedData.url, validatedData.optimizeImages, validatedData.compressionLevel, validatedData.downloadFonts, validatedData.embedFonts, validatedData.usePictureSources, validatedData.optimizeJavaScript, validatedData.optimizeLocalCssOnly)
+      processOptimizationJob(job.id, validatedData.url, validatedData.optimizeImages, validatedData.compressionLevel, validatedData.downloadFonts, validatedData.embedFonts, validatedData.usePictureSources, validatedData.optimizeJavaScript, validatedData.optimizeLocalCssOnly, validatedData.optimizeSingleCss, validatedData.singleCssFileName)
         .catch(err => console.error(`Error processing job ${job.id}:`, err));
       
       // Return job ID for status checking
@@ -314,10 +316,12 @@ async function processOptimizationJob(
   embedFonts: boolean,
   usePictureSources: boolean,
   optimizeJavaScript: boolean,
-  optimizeLocalCssOnly: boolean
+  optimizeLocalCssOnly: boolean,
+  optimizeSingleCss: boolean,
+  singleCssFileName: string
 ): Promise<void> {
   try {
-    const optimizer = new WebpageOptimizer(jobId, url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources, optimizeJavaScript, optimizeLocalCssOnly, storage);
+    const optimizer = new WebpageOptimizer(jobId, url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources, optimizeJavaScript, optimizeLocalCssOnly, optimizeSingleCss, singleCssFileName, storage);
     await optimizer.optimize();
   } catch (error) {
     console.error(`Error processing job ${jobId}:`, error);

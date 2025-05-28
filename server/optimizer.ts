@@ -34,6 +34,8 @@ export class WebpageOptimizer {
   private usePictureSources: boolean;
   private optimizeJavaScript: boolean;
   private optimizeLocalCssOnly: boolean;
+  private optimizeSingleCss: boolean;
+  private singleCssFileName: string;
   private storage: IStorage;
   private jobDir: string;
   private htmlContent: string = '';
@@ -41,7 +43,7 @@ export class WebpageOptimizer {
   private baseUrl: string = '';
   private baseDir: string = '';
 
-  constructor(jobId: number, url: string, optimizeImages: boolean, compressionLevel: number, downloadFonts: boolean, embedFonts: boolean, usePictureSources: boolean, optimizeJavaScript: boolean, optimizeLocalCssOnly: boolean, storage: IStorage) {
+  constructor(jobId: number, url: string, optimizeImages: boolean, compressionLevel: number, downloadFonts: boolean, embedFonts: boolean, usePictureSources: boolean, optimizeJavaScript: boolean, optimizeLocalCssOnly: boolean, optimizeSingleCss: boolean, singleCssFileName: string, storage: IStorage) {
     this.jobId = jobId;
     this.url = url;
     this.optimizeImages = optimizeImages;
@@ -51,6 +53,8 @@ export class WebpageOptimizer {
     this.usePictureSources = usePictureSources;
     this.optimizeJavaScript = optimizeJavaScript;
     this.optimizeLocalCssOnly = optimizeLocalCssOnly;
+    this.optimizeSingleCss = optimizeSingleCss;
+    this.singleCssFileName = singleCssFileName;
     this.storage = storage;
     
     // Create unique directory for this job

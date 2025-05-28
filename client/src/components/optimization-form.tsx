@@ -9,7 +9,7 @@ import { Separator } from '@/components/ui/separator';
 import { RotateCw, Link } from 'lucide-react';
 
 interface OptimizationFormProps {
-  onSubmit: (url: string, optimizeImages: boolean, compressionLevel: number, downloadFonts: boolean, embedFonts: boolean, usePictureSources: boolean, optimizeJavaScript: boolean, optimizeLocalCssOnly: boolean) => void;
+  onSubmit: (url: string, optimizeImages: boolean, compressionLevel: number, downloadFonts: boolean, embedFonts: boolean, usePictureSources: boolean, optimizeJavaScript: boolean, optimizeLocalCssOnly: boolean, optimizeSingleCss: boolean, singleCssFileName: string) => void;
   isOptimizing: boolean;
 }
 
@@ -22,10 +22,12 @@ export default function OptimizationForm({ onSubmit, isOptimizing }: Optimizatio
   const [usePictureSources, setUsePictureSources] = useState(false);
   const [optimizeJavaScript, setOptimizeJavaScript] = useState(false);
   const [optimizeLocalCssOnly, setOptimizeLocalCssOnly] = useState(false);
+  const [optimizeSingleCss, setOptimizeSingleCss] = useState(false);
+  const [singleCssFileName, setSingleCssFileName] = useState('');
 
   const handleSubmit = () => {
     if (url) {
-      onSubmit(url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources, optimizeJavaScript, optimizeLocalCssOnly);
+      onSubmit(url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources, optimizeJavaScript, optimizeLocalCssOnly, optimizeSingleCss, singleCssFileName);
     }
   };
 
@@ -183,6 +185,33 @@ export default function OptimizationForm({ onSubmit, isOptimizing }: Optimizatio
             </Label>
           </div>
           <p className="mt-1 text-xs text-gray-500 ml-6">Only optimize CSS from your domain, keep external CDN stylesheets unchanged</p>
+        </div>
+
+        <div className="mb-4">
+          <div className="flex items-center space-x-2">
+            <Checkbox 
+              id="optimizeSingleCss" 
+              checked={optimizeSingleCss}
+              onCheckedChange={(checked) => setOptimizeSingleCss(checked === true)}
+            />
+            <Label htmlFor="optimizeSingleCss" className="text-sm text-gray-700">
+              Optimize single CSS file
+            </Label>
+          </div>
+          <p className="mt-1 text-xs text-gray-500 ml-6">Optimize only one specific CSS file without concatenation</p>
+          
+          {optimizeSingleCss && (
+            <div className="mt-3 ml-6">
+              <Input
+                type="text"
+                placeholder="Enter CSS filename (e.g., app.css, styles.css)"
+                value={singleCssFileName}
+                onChange={(e) => setSingleCssFileName(e.target.value)}
+                className="w-full max-w-md"
+              />
+              <p className="mt-1 text-xs text-gray-400">Enter the name or partial path of the CSS file you want to optimize</p>
+            </div>
+          )}
         </div>
 
         <div className="mb-4">

@@ -27,6 +27,8 @@ export const optimizationJobs = pgTable("optimization_jobs", {
   usePictureSources: boolean("use_picture_sources").default(false),
   optimizeJavaScript: boolean("optimize_javascript").default(false),
   optimizeLocalCssOnly: boolean("optimize_local_css_only").default(false),
+  optimizeSingleCss: boolean("optimize_single_css").default(false),
+  singleCssFileName: text("single_css_file_name"),
   status: text("status").notNull().default("pending"),
   error: text("error"),
   originalSizes: jsonb("original_sizes").$type<{
@@ -62,7 +64,9 @@ export const insertOptimizationJobSchema = createInsertSchema(optimizationJobs).
   embedFonts: true,
   usePictureSources: true,
   optimizeJavaScript: true,
-  optimizeLocalCssOnly: true
+  optimizeLocalCssOnly: true,
+  optimizeSingleCss: true,
+  singleCssFileName: true
 });
 
 export type InsertOptimizationJob = z.infer<typeof insertOptimizationJobSchema>;
