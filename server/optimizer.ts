@@ -951,9 +951,10 @@ export class WebpageOptimizer {
               `);
             }
           } else {
-            // When not optimizing images, ensure absolute URLs for protocol-relative URLs
+            // Always ensure absolute URLs for protocol-relative URLs (regardless of image optimization)
             if (src.startsWith('//') || src.startsWith('/')) {
               const resolvedSrc = this.resolveUrl(src);
+              console.log(`🔗 Converting protocol-relative URL: ${src} -> ${resolvedSrc}`);
               imgEl.attr('src', resolvedSrc);
             }
           }
@@ -971,8 +972,9 @@ export class WebpageOptimizer {
               if (processedImg && this.optimizeImages) {
                 parts[0] = `opt-imgs/${processedImg.optimizedPath}`;
               } else {
-                // When not optimizing images, ensure absolute URLs for protocol-relative URLs
+                // Always ensure absolute URLs for protocol-relative URLs (regardless of image optimization)
                 if (url.startsWith('//') || url.startsWith('/')) {
+                  console.log(`🔗 Converting srcset URL: ${url} -> ${resolvedUrl}`);
                   parts[0] = resolvedUrl;
                 }
               }
