@@ -559,9 +559,15 @@ export class WebpageOptimizer {
       
       if (this.optimizeSingleCss && this.singleCssFileName && styles.length > 0) {
         // For single CSS optimization, process each file individually without concatenation
-        for (let i = 0; i < styles.length; i++) {
+        for (let i = 0; i < Math.min(styles.length, styleSrcs.length); i++) {
           let cssContent = styles[i];
           const cssUrl = styleSrcs[i];
+          
+          // Skip if cssUrl is undefined or invalid
+          if (!cssUrl) {
+            console.warn(`Skipping CSS content at index ${i}: no URL available`);
+            continue;
+          }
           
           // Process fonts based on user options
           cssContent = await this.processFonts(cssContent);
@@ -592,15 +598,24 @@ export class WebpageOptimizer {
           minifiedSize += Buffer.byteLength(minifiedCss, 'utf8') / 1024;
           
           // Save individual optimized CSS file with -min suffix
-          const urlPath = new URL(cssUrl).pathname;
-          const originalFileName = path.basename(urlPath).replace(/\?.*$/, ''); // Remove query params
-          const fileNameWithoutExt = path.parse(originalFileName).name;
-          const fileExt = path.parse(originalFileName).ext;
-          const minFileName = `${fileNameWithoutExt}-min${fileExt}`;
-          const cssFilePath = path.join(this.jobDir, minFileName);
-          await writeFile(cssFilePath, minifiedCss);
-          
-          console.log(`✓ Optimized single CSS file: ${originalFileName} → ${minFileName} (${Math.round((Buffer.byteLength(cssContent, 'utf8') / 1024) * 10) / 10} → ${Math.round((Buffer.byteLength(minifiedCss, 'utf8') / 1024) * 10) / 10} KB)`);
+          try {
+            const urlPath = new URL(cssUrl).pathname;
+            const originalFileName = path.basename(urlPath).replace(/\?.*$/, ''); // Remove query params
+            const fileNameWithoutExt = path.parse(originalFileName).name;
+            const fileExt = path.parse(originalFileName).ext;
+            const minFileName = `${fileNameWithoutExt}-min${fileExt}`;
+            const cssFilePath = path.join(this.jobDir, minFileName);
+            await writeFile(cssFilePath, minifiedCss);
+            
+            console.log(`✓ Optimized single CSS file: ${originalFileName} → ${minFileName} (${Math.round((Buffer.byteLength(cssContent, 'utf8') / 1024) * 10) / 10} → ${Math.round((Buffer.byteLength(minifiedCss, 'utf8') / 1024) * 10) / 10} KB)`);
+          } catch (urlError) {
+            console.error(`Error processing URL for CSS at index ${i}:`, urlError);
+            // Fallback: use a generic filename
+            const fallbackFileName = `optimized-css-${i}-min.css`;
+            const cssFilePath = path.join(this.jobDir, fallbackFileName);
+            await writeFile(cssFilePath, minifiedCss);
+            console.log(`✓ Optimized single CSS file (fallback): ${fallbackFileName}`);
+          }
         }
       } else {
         // Standard concatenation approach
