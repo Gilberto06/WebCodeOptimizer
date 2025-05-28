@@ -557,7 +557,7 @@ export class WebpageOptimizer {
       // Process CSS - with or without concatenation based on single CSS mode
       let minifiedSize = 0;
       
-      if (this.optimizeSingleCss && styles.length > 0) {
+      if (this.optimizeSingleCss && this.singleCssFileName && styles.length > 0) {
         // For single CSS optimization, process each file individually without concatenation
         for (let i = 0; i < styles.length; i++) {
           let cssContent = styles[i];
