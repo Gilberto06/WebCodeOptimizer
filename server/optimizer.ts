@@ -1100,11 +1100,34 @@ export class WebpageOptimizer {
       // Add the optimized HTML
       archive.file(path.join(this.jobDir, 'index.html'), { name: 'index.html' });
       
-      // Add the minified CSS
-      archive.file(path.join(this.jobDir, 'styles-min.css'), { name: 'styles-min.css' });
+      // Add CSS files based on optimization mode
+      if (this.optimizeSingleCss && this.singleCssFileName) {
+        // For single CSS optimization, include individual optimized files
+        const files = fs.readdirSync(this.jobDir);
+        const cssFiles = files.filter(file => file.endsWith('-min.css'));
+        
+        for (const cssFile of cssFiles) {
+          const cssPath = path.join(this.jobDir, cssFile);
+          if (fs.existsSync(cssPath)) {
+            archive.file(cssPath, { name: cssFile });
+            console.log(`📦 Added to ZIP: ${cssFile}`);
+          }
+        }
+      } else {
+        // Standard concatenated CSS
+        const stylesPath = path.join(this.jobDir, 'styles-min.css');
+        if (fs.existsSync(stylesPath)) {
+          archive.file(stylesPath, { name: 'styles-min.css' });
+        }
+      }
       
-      // Add the minified JS
-      archive.file(path.join(this.jobDir, 'scripts-min.js'), { name: 'scripts-min.js' });
+      // Add JavaScript files
+      if (this.optimizeJavaScript) {
+        const scriptsPath = path.join(this.jobDir, 'scripts-min.js');
+        if (fs.existsSync(scriptsPath)) {
+          archive.file(scriptsPath, { name: 'scripts-min.js' });
+        }
+      }
       
       // Add the optimized images folder if exists
       const optImgsDir = path.join(this.jobDir, 'opt-imgs');
