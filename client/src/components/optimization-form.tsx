@@ -237,7 +237,13 @@ export default function OptimizationForm({ onSubmit, isOptimizing }: Optimizatio
             <Checkbox 
               id="optimizeSingleJs" 
               checked={optimizeSingleJs}
-              onCheckedChange={(checked) => setOptimizeSingleJs(checked === true)}
+              onCheckedChange={(checked) => {
+                setOptimizeSingleJs(checked === true);
+                // Automatically enable JavaScript optimization when single JS is enabled
+                if (checked === true) {
+                  setOptimizeJavaScript(true);
+                }
+              }}
             />
             <Label htmlFor="optimizeSingleJs" className="text-sm text-gray-700">
               Optimize single JavaScript file

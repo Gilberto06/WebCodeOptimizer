@@ -80,6 +80,19 @@ export class JavaScriptProcessor {
             continue;
           }
           
+          // If single JS optimization is enabled, only process the specified file
+          if (this.optimizeSingleJs && this.singleJsFileName) {
+            const scriptPath = src.toLowerCase();
+            const targetFile = this.singleJsFileName.toLowerCase();
+            
+            // Check if this script matches the target file (partial match)
+            if (!scriptPath.includes(targetFile.replace('.js', ''))) {
+              console.log(`Skipping script ${src} - not matching target file ${this.singleJsFileName}`);
+              continue;
+            }
+            console.log(`Found target script to optimize: ${src}`);
+          }
+          
           // Local/same-domain script - download and optimize
           try {
             const response = await fetch(scriptUrl, { headers });
