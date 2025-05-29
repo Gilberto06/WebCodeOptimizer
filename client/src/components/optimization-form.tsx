@@ -21,6 +21,7 @@ export default function OptimizationForm({ onSubmit, isOptimizing }: Optimizatio
   const [embedFonts, setEmbedFonts] = useState(false);
   const [usePictureSources, setUsePictureSources] = useState(false);
   const [optimizeJavaScript, setOptimizeJavaScript] = useState(false);
+  const [optimizeAllCss, setOptimizeAllCss] = useState(false);
   const [optimizeLocalCssOnly, setOptimizeLocalCssOnly] = useState(false);
   const [optimizeSingleCss, setOptimizeSingleCss] = useState(false);
   const [singleCssFileName, setSingleCssFileName] = useState('');
@@ -31,7 +32,11 @@ export default function OptimizationForm({ onSubmit, isOptimizing }: Optimizatio
     if (url) {
       // For single JS optimization, we need to enable JavaScript optimization in the backend
       const shouldOptimizeJS = optimizeJavaScript || optimizeSingleJs;
-      onSubmit(url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources, shouldOptimizeJS, optimizeLocalCssOnly, optimizeSingleCss, singleCssFileName, optimizeSingleJs, singleJsFileName);
+      // For CSS, pass the existing flags that the backend expects
+      const shouldOptimizeLocalCssOnly = optimizeLocalCssOnly;
+      const shouldOptimizeSingleCss = optimizeSingleCss;
+      
+      onSubmit(url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources, shouldOptimizeJS, shouldOptimizeLocalCssOnly, shouldOptimizeSingleCss, singleCssFileName, optimizeSingleJs, singleJsFileName);
     }
   };
 
@@ -178,45 +183,110 @@ export default function OptimizationForm({ onSubmit, isOptimizing }: Optimizatio
         <Separator className="mb-4" />
 
         <div className="mb-4">
-          <div className="flex items-center space-x-2">
-            <Checkbox 
-              id="optimizeLocalCssOnly" 
-              checked={optimizeLocalCssOnly}
-              onCheckedChange={(checked) => setOptimizeLocalCssOnly(checked === true)}
-            />
-            <Label htmlFor="optimizeLocalCssOnly" className="text-sm text-gray-700">
-              Optimize only local CSS
-            </Label>
+          <h4 className="text-sm font-medium text-gray-700 mb-3">Style Optimization</h4>
+          <div className="space-y-3">
+            <div>
+              <div className="flex items-center space-x-2">
+                <input
+                  type="radio"
+                  id="noCssOptimization"
+                  name="cssOptimization"
+                  checked={!optimizeAllCss && !optimizeLocalCssOnly && !optimizeSingleCss}
+                  onChange={() => {
+                    setOptimizeAllCss(false);
+                    setOptimizeLocalCssOnly(false);
+                    setOptimizeSingleCss(false);
+                  }}
+                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300"
+                />
+                <Label htmlFor="noCssOptimization" className="text-sm text-gray-700">
+                  No CSS optimization
+                </Label>
+              </div>
+              <p className="mt-1 text-xs text-gray-500 ml-6">Keep all CSS files unchanged</p>
+            </div>
+
+            <div>
+              <div className="flex items-center space-x-2">
+                <input
+                  type="radio"
+                  id="optimizeAllCss"
+                  name="cssOptimization"
+                  checked={optimizeAllCss}
+                  onChange={() => {
+                    setOptimizeAllCss(true);
+                    setOptimizeLocalCssOnly(false);
+                    setOptimizeSingleCss(false);
+                  }}
+                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300"
+                />
+                <Label htmlFor="optimizeAllCss" className="text-sm text-gray-700">
+                  Optimize all CSS files
+                </Label>
+              </div>
+              <p className="mt-1 text-xs text-gray-500 ml-6">Concatenate and optimize all CSS files</p>
+            </div>
+
+            <div>
+              <div className="flex items-center space-x-2">
+                <input
+                  type="radio"
+                  id="optimizeLocalCssOnly"
+                  name="cssOptimization"
+                  checked={optimizeLocalCssOnly}
+                  onChange={() => {
+                    setOptimizeAllCss(false);
+                    setOptimizeLocalCssOnly(true);
+                    setOptimizeSingleCss(false);
+                  }}
+                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300"
+                />
+                <Label htmlFor="optimizeLocalCssOnly" className="text-sm text-gray-700">
+                  Optimize only local CSS
+                </Label>
+              </div>
+              <p className="mt-1 text-xs text-gray-500 ml-6">Only optimize CSS from your domain, keep external CDN stylesheets unchanged</p>
+            </div>
+
+            <div>
+              <div className="flex items-center space-x-2">
+                <input
+                  type="radio"
+                  id="optimizeSingleCss"
+                  name="cssOptimization"
+                  checked={optimizeSingleCss}
+                  onChange={() => {
+                    setOptimizeAllCss(false);
+                    setOptimizeLocalCssOnly(false);
+                    setOptimizeSingleCss(true);
+                  }}
+                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300"
+                />
+                <Label htmlFor="optimizeSingleCss" className="text-sm text-gray-700">
+                  Optimize single CSS file
+                </Label>
+              </div>
+              <p className="mt-1 text-xs text-gray-500 ml-6">Optimize only one specific CSS file without concatenation</p>
+            </div>
           </div>
-          <p className="mt-1 text-xs text-gray-500 ml-6">Only optimize CSS from your domain, keep external CDN stylesheets unchanged</p>
         </div>
 
-        <div className="mb-4">
-          <div className="flex items-center space-x-2">
-            <Checkbox 
-              id="optimizeSingleCss" 
-              checked={optimizeSingleCss}
-              onCheckedChange={(checked) => setOptimizeSingleCss(checked === true)}
-            />
-            <Label htmlFor="optimizeSingleCss" className="text-sm text-gray-700">
-              Optimize single CSS file
+        {optimizeSingleCss && (
+          <div className="mb-4 ml-6">
+            <Label htmlFor="singleCssFileName" className="block text-sm font-medium text-gray-700 mb-1">
+              CSS filename
             </Label>
+            <Input
+              type="text"
+              id="singleCssFileName"
+              placeholder="Enter CSS filename (e.g., app.css, styles.css)"
+              value={singleCssFileName}
+              onChange={(e) => setSingleCssFileName(e.target.value)}
+              className="w-full max-w-md"
+            />
+            <p className="mt-1 text-xs text-gray-400">Enter the name or partial path of the CSS file you want to optimize</p>
           </div>
-          <p className="mt-1 text-xs text-gray-500 ml-6">Optimize only one specific CSS file without concatenation</p>
-          
-          {optimizeSingleCss && (
-            <div className="mt-3 ml-6">
-              <Input
-                type="text"
-                placeholder="Enter CSS filename (e.g., app.css, styles.css)"
-                value={singleCssFileName}
-                onChange={(e) => setSingleCssFileName(e.target.value)}
-                className="w-full max-w-md"
-              />
-              <p className="mt-1 text-xs text-gray-400">Enter the name or partial path of the CSS file you want to optimize</p>
-            </div>
-          )}
-        </div>
+        )}
 
         <Separator className="mb-4" />
 
