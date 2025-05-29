@@ -69,8 +69,8 @@ export default function Home() {
           <PageHeader />
           
           <OptimizationForm 
-            onSubmit={(url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources, optimizeJavaScript, optimizeLocalCssOnly, optimizeSingleCss, singleCssFileName) => 
-              startOptimization(url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources, optimizeJavaScript, optimizeLocalCssOnly, optimizeSingleCss, singleCssFileName)
+            onSubmit={(url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources, optimizeJavaScript, optimizeLocalCssOnly, optimizeSingleCss, singleCssFileName, optimizeSingleJs, singleJsFileName) => 
+              startOptimization(url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources, optimizeJavaScript, optimizeLocalCssOnly, optimizeSingleCss, singleCssFileName, optimizeSingleJs, singleJsFileName)
             }
             isOptimizing={isOptimizing}
           />

@@ -9,7 +9,7 @@ import { Separator } from '@/components/ui/separator';
 import { RotateCw, Link } from 'lucide-react';
 
 interface OptimizationFormProps {
-  onSubmit: (url: string, optimizeImages: boolean, compressionLevel: number, downloadFonts: boolean, embedFonts: boolean, usePictureSources: boolean, optimizeJavaScript: boolean, optimizeLocalCssOnly: boolean, optimizeSingleCss: boolean, singleCssFileName: string) => void;
+  onSubmit: (url: string, optimizeImages: boolean, compressionLevel: number, downloadFonts: boolean, embedFonts: boolean, usePictureSources: boolean, optimizeJavaScript: boolean, optimizeLocalCssOnly: boolean, optimizeSingleCss: boolean, singleCssFileName: string, optimizeSingleJs: boolean, singleJsFileName: string) => void;
   isOptimizing: boolean;
 }
 
@@ -24,10 +24,12 @@ export default function OptimizationForm({ onSubmit, isOptimizing }: Optimizatio
   const [optimizeLocalCssOnly, setOptimizeLocalCssOnly] = useState(false);
   const [optimizeSingleCss, setOptimizeSingleCss] = useState(false);
   const [singleCssFileName, setSingleCssFileName] = useState('');
+  const [optimizeSingleJs, setOptimizeSingleJs] = useState(false);
+  const [singleJsFileName, setSingleJsFileName] = useState('');
 
   const handleSubmit = () => {
     if (url) {
-      onSubmit(url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources, optimizeJavaScript, optimizeLocalCssOnly, optimizeSingleCss, singleCssFileName);
+      onSubmit(url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources, optimizeJavaScript, optimizeLocalCssOnly, optimizeSingleCss, singleCssFileName, optimizeSingleJs, singleJsFileName);
     }
   };
 
@@ -214,6 +216,8 @@ export default function OptimizationForm({ onSubmit, isOptimizing }: Optimizatio
           )}
         </div>
 
+        <Separator className="mb-4" />
+
         <div className="mb-4">
           <div className="flex items-center space-x-2">
             <Checkbox 
@@ -226,6 +230,33 @@ export default function OptimizationForm({ onSubmit, isOptimizing }: Optimizatio
             </Label>
           </div>
           <p className="mt-1 text-xs text-gray-500 ml-6">Concatenate and minify JavaScript files (may affect functionality)</p>
+        </div>
+
+        <div className="mb-4">
+          <div className="flex items-center space-x-2">
+            <Checkbox 
+              id="optimizeSingleJs" 
+              checked={optimizeSingleJs}
+              onCheckedChange={(checked) => setOptimizeSingleJs(checked === true)}
+            />
+            <Label htmlFor="optimizeSingleJs" className="text-sm text-gray-700">
+              Optimize single JavaScript file
+            </Label>
+          </div>
+          <p className="mt-1 text-xs text-gray-500 ml-6">Optimize only one specific JavaScript file without concatenation</p>
+          
+          {optimizeSingleJs && (
+            <div className="mt-3 ml-6">
+              <Input
+                type="text"
+                placeholder="Enter JS filename (e.g., custom.js, app.js)"
+                value={singleJsFileName}
+                onChange={(e) => setSingleJsFileName(e.target.value)}
+                className="w-full max-w-md"
+              />
+              <p className="mt-1 text-xs text-gray-400">Enter the name or partial path of the JavaScript file you want to optimize</p>
+            </div>
+          )}
         </div>
 
         <Separator className="mb-4" />

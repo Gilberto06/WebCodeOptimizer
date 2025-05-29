@@ -24,7 +24,7 @@ export function useOptimization({ jobId, setJobId }: UseOptimizationProps) {
   });
 
   // Start the optimization process
-  const startOptimization = async (url: string, optimizeImages: boolean, compressionLevel: number, downloadFonts: boolean, embedFonts: boolean, usePictureSources: boolean, optimizeJavaScript: boolean, optimizeLocalCssOnly: boolean, optimizeSingleCss: boolean, singleCssFileName: string) => {
+  const startOptimization = async (url: string, optimizeImages: boolean, compressionLevel: number, downloadFonts: boolean, embedFonts: boolean, usePictureSources: boolean, optimizeJavaScript: boolean, optimizeLocalCssOnly: boolean, optimizeSingleCss: boolean, singleCssFileName: string, optimizeSingleJs: boolean, singleJsFileName: string) => {
     try {
       setIsOptimizing(true);
       setOptimizationComplete(false);
@@ -50,7 +50,9 @@ export function useOptimization({ jobId, setJobId }: UseOptimizationProps) {
         optimizeJavaScript,
         optimizeLocalCssOnly,
         optimizeSingleCss: optimizeSingleCss,
-        singleCssFileName: singleCssFileName
+        singleCssFileName: singleCssFileName,
+        optimizeSingleJs: optimizeSingleJs,
+        singleJsFileName: singleJsFileName
       });
       
       const data = await response.json();
