@@ -108,8 +108,15 @@ export class JavaScriptProcessor {
             
             localScripts.push(`// Source: ${scriptUrl}\n${scriptContent}`);
             
-            // Remove the script tag - it will be included in combined file
-            this.$(script).remove();
+            // For single JS optimization, update the script tag instead of removing it
+            if (this.optimizeSingleJs && this.singleJsFileName) {
+              // We'll update the src attribute later when we know the final filename
+              // Mark this script for updating
+              this.$(script).attr('data-optimize-target', 'true');
+            } else {
+              // Remove the script tag - it will be included in combined file
+              this.$(script).remove();
+            }
             processedCount++;
           } catch (error) {
             console.warn(`Warning: Error fetching script ${src}:`, error);
@@ -152,8 +159,18 @@ export class JavaScriptProcessor {
         // Write combined local scripts
         await writeFile(path.join(scriptsDir, filename), optimizedContent);
         
-        // Add the combined script at the end of body (to ensure all third-party scripts load first)
-        this.$('body').append(`\n<script src="opt-scripts/${filename}"></script>`);
+        // For single JS optimization, update the marked script tag
+        if (this.optimizeSingleJs && this.singleJsFileName) {
+          const targetScript = this.$('script[data-optimize-target="true"]');
+          if (targetScript.length > 0) {
+            targetScript.attr('src', `opt-scripts/${filename}`);
+            targetScript.removeAttr('data-optimize-target');
+            console.log(`Updated script tag to reference optimized file: opt-scripts/${filename}`);
+          }
+        } else {
+          // Add the combined script at the end of body (to ensure all third-party scripts load first)
+          this.$('body').append(`\n<script src="opt-scripts/${filename}"></script>`);
+        }
       }
       
       await this.storage.updateOptimizationJobStep(

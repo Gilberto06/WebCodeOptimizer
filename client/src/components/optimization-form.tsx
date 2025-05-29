@@ -29,7 +29,9 @@ export default function OptimizationForm({ onSubmit, isOptimizing }: Optimizatio
 
   const handleSubmit = () => {
     if (url) {
-      onSubmit(url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources, optimizeJavaScript, optimizeLocalCssOnly, optimizeSingleCss, singleCssFileName, optimizeSingleJs, singleJsFileName);
+      // Automatically enable JavaScript optimization if single JS optimization is enabled
+      const shouldOptimizeJS = optimizeJavaScript || optimizeSingleJs;
+      onSubmit(url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources, shouldOptimizeJS, optimizeLocalCssOnly, optimizeSingleCss, singleCssFileName, optimizeSingleJs, singleJsFileName);
     }
   };
 
