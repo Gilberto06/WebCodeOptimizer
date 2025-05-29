@@ -1057,23 +1057,79 @@ export class WebpageOptimizer {
           }
         }
         
-        // Also update srcset if present
+        // Handle srcset - convert to picture element when optimizing images
         const srcset = imgEl.attr('srcset');
-        if (srcset) {
+        if (srcset && this.optimizeImages && !imgEl.parent().is('picture')) {
+          // Check if any images in srcset are optimized
+          const srcsetParts = srcset.split(',');
+          const hasOptimizedImages = srcsetParts.some(srcPart => {
+            const url = srcPart.trim().split(' ')[0];
+            if (url && !url.startsWith('data:')) {
+              const resolvedUrl = this.resolveUrl(url);
+              return processedImages.has(resolvedUrl);
+            }
+            return false;
+          });
+          
+          if (hasOptimizedImages) {
+            // Build WebP srcset
+            const webpSrcset = srcsetParts.map(srcPart => {
+              const parts = srcPart.trim().split(' ');
+              const url = parts[0];
+              if (url && !url.startsWith('data:')) {
+                const resolvedUrl = this.resolveUrl(url);
+                const processedImg = processedImages.get(resolvedUrl);
+                if (processedImg) {
+                  parts[0] = `opt-imgs/${processedImg.webpPath}`;
+                }
+              }
+              return parts.join(' ');
+            }).join(', ');
+            
+            // Build optimized JPEG/PNG srcset
+            const optimizedSrcset = srcsetParts.map(srcPart => {
+              const parts = srcPart.trim().split(' ');
+              const url = parts[0];
+              if (url && !url.startsWith('data:')) {
+                const resolvedUrl = this.resolveUrl(url);
+                const processedImg = processedImages.get(resolvedUrl);
+                if (processedImg) {
+                  parts[0] = `opt-imgs/${processedImg.optimizedPath}`;
+                } else {
+                  // Fallback to absolute URL conversion
+                  if (url.startsWith('//') || url.startsWith('/')) {
+                    parts[0] = resolvedUrl;
+                  }
+                }
+              }
+              return parts.join(' ');
+            }).join(', ');
+            
+            // Get all attributes from original img
+            const attributes = this.getAttributesString(img);
+            const alt = imgEl.attr('alt') || '';
+            
+            // Replace img with picture element
+            const pictureHtml = `
+              <picture>
+                <source srcset="${webpSrcset}" type="image/webp">
+                <img srcset="${optimizedSrcset}" alt="${alt}" ${attributes}>
+              </picture>
+            `;
+            
+            console.log(`🖼️ Converting img with srcset to picture element for better WebP support`);
+            imgEl.replaceWith(pictureHtml);
+          }
+        } else if (srcset && !this.optimizeImages) {
+          // When not optimizing images, just convert protocol-relative URLs
           const newSrcset = srcset.split(',').map(srcPart => {
             const parts = srcPart.trim().split(' ');
             const url = parts[0];
             if (url && !url.startsWith('data:')) {
               const resolvedUrl = this.resolveUrl(url);
-              const processedImg = processedImages.get(resolvedUrl);
-              if (processedImg && this.optimizeImages) {
-                parts[0] = `opt-imgs/${processedImg.optimizedPath}`;
-              } else {
-                // Always ensure absolute URLs for protocol-relative URLs (regardless of image optimization)
-                if (url.startsWith('//') || url.startsWith('/')) {
-                  console.log(`🔗 Converting srcset URL: ${url} -> ${resolvedUrl}`);
-                  parts[0] = resolvedUrl;
-                }
+              if (url.startsWith('//') || url.startsWith('/')) {
+                console.log(`🔗 Converting srcset URL: ${url} -> ${resolvedUrl}`);
+                parts[0] = resolvedUrl;
               }
             }
             return parts.join(' ');
@@ -1471,7 +1527,7 @@ export class WebpageOptimizer {
    */
   private getAttributesString(element: any): string {
     const attributes = this.$(element).attr();
-    const excludeAttrs = ['src', 'alt']; // Already handled separately
+    const excludeAttrs = ['src', 'alt', 'srcset']; // Already handled separately
     
     if (!attributes) return '';
     
