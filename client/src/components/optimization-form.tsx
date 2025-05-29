@@ -29,7 +29,7 @@ export default function OptimizationForm({ onSubmit, isOptimizing }: Optimizatio
 
   const handleSubmit = () => {
     if (url) {
-      // Automatically enable JavaScript optimization if single JS optimization is enabled
+      // For single JS optimization, we need to enable JavaScript optimization in the backend
       const shouldOptimizeJS = optimizeJavaScript || optimizeSingleJs;
       onSubmit(url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources, shouldOptimizeJS, optimizeLocalCssOnly, optimizeSingleCss, singleCssFileName, optimizeSingleJs, singleJsFileName);
     }
@@ -221,51 +221,88 @@ export default function OptimizationForm({ onSubmit, isOptimizing }: Optimizatio
         <Separator className="mb-4" />
 
         <div className="mb-4">
-          <div className="flex items-center space-x-2">
-            <Checkbox 
-              id="optimizeJavaScript" 
-              checked={optimizeJavaScript}
-              onCheckedChange={(checked) => setOptimizeJavaScript(checked === true)}
-            />
-            <Label htmlFor="optimizeJavaScript" className="text-sm text-gray-700">
-              Optimize JavaScript
-            </Label>
+          <h4 className="text-sm font-medium text-gray-700 mb-3">JavaScript Optimization</h4>
+          <div className="space-y-3">
+            <div>
+              <div className="flex items-center space-x-2">
+                <input
+                  type="radio"
+                  id="noJsOptimization"
+                  name="jsOptimization"
+                  checked={!optimizeJavaScript && !optimizeSingleJs}
+                  onChange={() => {
+                    setOptimizeJavaScript(false);
+                    setOptimizeSingleJs(false);
+                  }}
+                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300"
+                />
+                <Label htmlFor="noJsOptimization" className="text-sm text-gray-700">
+                  No JavaScript optimization
+                </Label>
+              </div>
+              <p className="mt-1 text-xs text-gray-500 ml-6">Keep all JavaScript files unchanged</p>
+            </div>
+
+            <div>
+              <div className="flex items-center space-x-2">
+                <input
+                  type="radio"
+                  id="optimizeJavaScript"
+                  name="jsOptimization"
+                  checked={optimizeJavaScript && !optimizeSingleJs}
+                  onChange={() => {
+                    setOptimizeJavaScript(true);
+                    setOptimizeSingleJs(false);
+                  }}
+                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300"
+                />
+                <Label htmlFor="optimizeJavaScript" className="text-sm text-gray-700">
+                  Optimize all JavaScript files
+                </Label>
+              </div>
+              <p className="mt-1 text-xs text-gray-500 ml-6">Concatenate and minify JavaScript files (may affect functionality)</p>
+            </div>
+
+            <div>
+              <div className="flex items-center space-x-2">
+                <input
+                  type="radio"
+                  id="optimizeSingleJs"
+                  name="jsOptimization"
+                  checked={optimizeSingleJs}
+                  onChange={() => {
+                    setOptimizeSingleJs(true);
+                    setOptimizeJavaScript(false);
+                  }}
+                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300"
+                />
+                <Label htmlFor="optimizeSingleJs" className="text-sm text-gray-700">
+                  Optimize single JavaScript file
+                </Label>
+              </div>
+              <p className="mt-1 text-xs text-gray-500 ml-6">Optimize only one specific JavaScript file without concatenation</p>
+            </div>
           </div>
-          <p className="mt-1 text-xs text-gray-500 ml-6">Concatenate and minify JavaScript files (may affect functionality)</p>
         </div>
 
-        <div className="mb-4">
-          <div className="flex items-center space-x-2">
-            <Checkbox 
-              id="optimizeSingleJs" 
-              checked={optimizeSingleJs}
-              onCheckedChange={(checked) => {
-                setOptimizeSingleJs(checked === true);
-                // Automatically enable JavaScript optimization when single JS is enabled
-                if (checked === true) {
-                  setOptimizeJavaScript(true);
-                }
-              }}
-            />
-            <Label htmlFor="optimizeSingleJs" className="text-sm text-gray-700">
-              Optimize single JavaScript file
+        {optimizeSingleJs && (
+          <div className="mb-4 ml-6">
+            <Label htmlFor="singleJsFileName" className="block text-sm font-medium text-gray-700 mb-1">
+              JavaScript filename
             </Label>
+            <Input
+              type="text"
+              id="singleJsFileName"
+              placeholder="Enter JS filename (e.g., app.js, custom.js)"
+              value={singleJsFileName}
+              onChange={(e) => setSingleJsFileName(e.target.value)}
+              className="w-full max-w-md"
+            />
+            <p className="mt-1 text-xs text-gray-400">Enter the name or partial path of the JavaScript file you want to optimize</p>
           </div>
-          <p className="mt-1 text-xs text-gray-500 ml-6">Optimize only one specific JavaScript file without concatenation</p>
-          
-          {optimizeSingleJs && (
-            <div className="mt-3 ml-6">
-              <Input
-                type="text"
-                placeholder="Enter JS filename (e.g., custom.js, app.js)"
-                value={singleJsFileName}
-                onChange={(e) => setSingleJsFileName(e.target.value)}
-                className="w-full max-w-md"
-              />
-              <p className="mt-1 text-xs text-gray-400">Enter the name or partial path of the JavaScript file you want to optimize</p>
-            </div>
-          )}
-        </div>
+        )}
+
+
 
         <Separator className="mb-4" />
 
