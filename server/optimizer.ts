@@ -94,7 +94,9 @@ export class WebpageOptimizer {
           this.storage, 
           this.jobDir, 
           this.$, 
-          this.baseUrl
+          this.baseUrl,
+          this.optimizeSingleJs,
+          this.singleJsFileName
         );
         await jsProcessor.processJavaScript();
       } else {
