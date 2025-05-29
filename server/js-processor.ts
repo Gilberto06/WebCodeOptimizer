@@ -11,13 +11,17 @@ export class JavaScriptProcessor {
   private jobDir: string;
   private $: cheerio.CheerioAPI;
   private baseUrl: string;
+  private optimizeSingleJs: boolean;
+  private singleJsFileName: string;
 
-  constructor(jobId: number, storage: IStorage, jobDir: string, $: cheerio.CheerioAPI, baseUrl: string) {
+  constructor(jobId: number, storage: IStorage, jobDir: string, $: cheerio.CheerioAPI, baseUrl: string, optimizeSingleJs: boolean = false, singleJsFileName: string = '') {
     this.jobId = jobId;
     this.storage = storage;
     this.jobDir = jobDir;
     this.$ = $;
     this.baseUrl = baseUrl;
+    this.optimizeSingleJs = optimizeSingleJs;
+    this.singleJsFileName = singleJsFileName;
   }
 
   public async processJavaScript(): Promise<void> {
@@ -124,11 +128,19 @@ export class JavaScriptProcessor {
         const optimizedSize = Buffer.byteLength(optimizedContent, 'utf8') / 1024;
         totalOptimizedSize += optimizedSize;
         
+        // Determine filename based on optimization options
+        let filename = 'combined-local.js';
+        if (this.optimizeSingleJs && this.singleJsFileName) {
+          // Use custom filename with -min suffix
+          const baseName = this.singleJsFileName.replace(/\.js$/i, '');
+          filename = `${baseName}-min.js`;
+        }
+        
         // Write combined local scripts
-        await writeFile(path.join(scriptsDir, 'combined-local.js'), optimizedContent);
+        await writeFile(path.join(scriptsDir, filename), optimizedContent);
         
         // Add the combined script at the end of body (to ensure all third-party scripts load first)
-        this.$('body').append('\n<script src="opt-scripts/combined-local.js"></script>');
+        this.$('body').append(`\n<script src="opt-scripts/${filename}"></script>`);
       }
       
       await this.storage.updateOptimizationJobStep(
