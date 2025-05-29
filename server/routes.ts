@@ -20,7 +20,9 @@ const optimizeRequestSchema = z.object({
   optimizeJavaScript: z.boolean().default(false),
   optimizeLocalCssOnly: z.boolean().default(false),
   optimizeSingleCss: z.boolean().default(false),
-  singleCssFileName: z.string().optional()
+  singleCssFileName: z.string().optional(),
+  optimizeSingleJs: z.boolean().default(false),
+  singleJsFileName: z.string().optional()
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -45,11 +47,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         optimizeJavaScript: validatedData.optimizeJavaScript,
         optimizeLocalCssOnly: validatedData.optimizeLocalCssOnly,
         optimizeSingleCss: validatedData.optimizeSingleCss,
-        singleCssFileName: validatedData.singleCssFileName
+        singleCssFileName: validatedData.singleCssFileName,
+        optimizeSingleJs: validatedData.optimizeSingleJs,
+        singleJsFileName: validatedData.singleJsFileName
       });
       
       // Start optimization process in the background
-      processOptimizationJob(job.id, validatedData.url, validatedData.optimizeImages, validatedData.compressionLevel, validatedData.downloadFonts, validatedData.embedFonts, validatedData.usePictureSources, validatedData.optimizeJavaScript, validatedData.optimizeLocalCssOnly, validatedData.optimizeSingleCss, validatedData.singleCssFileName)
+      processOptimizationJob(job.id, validatedData.url, validatedData.optimizeImages, validatedData.compressionLevel, validatedData.downloadFonts, validatedData.embedFonts, validatedData.usePictureSources, validatedData.optimizeJavaScript, validatedData.optimizeLocalCssOnly, validatedData.optimizeSingleCss, validatedData.singleCssFileName, validatedData.optimizeSingleJs, validatedData.singleJsFileName)
         .catch(err => console.error(`Error processing job ${job.id}:`, err));
       
       // Return job ID for status checking
@@ -321,10 +325,12 @@ async function processOptimizationJob(
   optimizeJavaScript: boolean,
   optimizeLocalCssOnly: boolean,
   optimizeSingleCss: boolean,
-  singleCssFileName: string
+  singleCssFileName: string,
+  optimizeSingleJs: boolean,
+  singleJsFileName: string
 ): Promise<void> {
   try {
-    const optimizer = new WebpageOptimizer(jobId, url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources, optimizeJavaScript, optimizeLocalCssOnly, optimizeSingleCss, singleCssFileName, storage);
+    const optimizer = new WebpageOptimizer(jobId, url, optimizeImages, compressionLevel, downloadFonts, embedFonts, usePictureSources, optimizeJavaScript, optimizeLocalCssOnly, optimizeSingleCss, singleCssFileName, optimizeSingleJs, singleJsFileName, storage);
     await optimizer.optimize();
   } catch (error) {
     console.error(`Error processing job ${jobId}:`, error);
