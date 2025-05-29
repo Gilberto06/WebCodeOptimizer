@@ -1290,9 +1290,18 @@ export class WebpageOptimizer {
       
       // Add JavaScript files
       if (this.optimizeJavaScript) {
-        const scriptsPath = path.join(this.jobDir, 'scripts-min.js');
-        if (fs.existsSync(scriptsPath)) {
-          archive.file(scriptsPath, { name: 'scripts-min.js' });
+        if (this.optimizeSingleJs) {
+          // For single JS optimization, add the opt-scripts directory
+          const optScriptsDir = path.join(this.jobDir, 'opt-scripts');
+          if (fs.existsSync(optScriptsDir)) {
+            archive.directory(optScriptsDir, 'opt-scripts');
+          }
+        } else {
+          // For combined JS optimization, add the scripts-min.js file
+          const scriptsPath = path.join(this.jobDir, 'scripts-min.js');
+          if (fs.existsSync(scriptsPath)) {
+            archive.file(scriptsPath, { name: 'scripts-min.js' });
+          }
         }
       }
       
