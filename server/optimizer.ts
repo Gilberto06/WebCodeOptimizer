@@ -773,13 +773,14 @@ export class WebpageOptimizer {
       // Original HTML size
       const originalSize = Buffer.byteLength(this.htmlContent, 'utf8') / 1024;
       
-      // Only remove and replace scripts if JavaScript optimization is enabled
-      if (this.optimizeJavaScript) {
+      // Only remove and replace scripts if JavaScript optimization is enabled AND not single JS mode
+      if (this.optimizeJavaScript && !this.optimizeSingleJs) {
         // Remove all script tags
         this.$('script').remove();
         // Add the minified JS before the closing body tag
         this.$('body').append('<script src="scripts-min.js"></script>');
       }
+      // Note: Single JS optimization is handled by the JavaScriptProcessor
       // Note: URL conversion is handled in processJavaScriptMinimal() when optimization is disabled
       
       // Handle CSS references based on optimization mode

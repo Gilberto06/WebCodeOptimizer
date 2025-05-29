@@ -123,7 +123,12 @@ export class JavaScriptProcessor {
             continue;
           }
         } else {
-          // Inline script
+          // Inline script - skip if we're doing single JS optimization
+          if (this.optimizeSingleJs && this.singleJsFileName) {
+            console.log('Skipping inline script - single JS optimization mode');
+            continue;
+          }
+          
           const inlineContent = this.$(script).html() || '';
           if (!inlineContent.trim()) continue;
           
